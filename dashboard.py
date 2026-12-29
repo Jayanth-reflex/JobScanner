@@ -77,7 +77,7 @@ def change_list(path, pasted, remove):
         new, bad = [line for line in new if line], []
         if path.name == "links.txt":
             found = [re.findall(r"https?://[^\s/]+\.[^\s/]+\S*", line, re.I) for line in new]
-            bad = [line for line, links in zip(new, found) if not links]
+            bad = [line for line, links in zip(new, found, strict=True) if not links]
             new = [link for links in found for link in links]
         key = link_key if path.name == "links.txt" else lambda line: (line.startswith("-"), *words(line))
         bad += [line for line in new if not words(line)]
@@ -260,7 +260,7 @@ def run_scans():
             change_settings(scanning, {"last": datetime.now().strftime(CLOCK)})
             start = time.time()
             subprocess.run([sys.executable, HERE / "scanner.py", "--once", "--folder", scanning, "--location=" + LOCATION],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
             drop_old_pictures(scanning, start)
         except Exception as error:  # one person's problem must not stop the scans of the others
             print("Scan problem:", error)
@@ -1033,7 +1033,7 @@ COLORS = """:root { --page:#edf2f2; --surface:#fff; --ink:#10252c; --muted:#5468
 .radar { flex:none; position:relative; display:inline-block; border-radius:50%; border:1px solid rgba(198,242,78,.5); overflow:hidden;
   background:radial-gradient(circle, var(--signal) 0 6%, transparent 7% 38%, rgba(198,242,78,.4) 39% 41%, transparent 42%), var(--band); }
 .radar::before { content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(transparent 62%, rgba(198,242,78,.75)); }
-@keyframes turn { to { transform:rotate(1turn); } } @keyframes rise { from { opacity:0; transform:translateY(14px); } } 
+@keyframes turn { to { transform:rotate(1turn); } } @keyframes rise { from { opacity:0; transform:translateY(14px); } }
 @keyframes drop { from { opacity:0; transform:translateY(-10px); } } @keyframes grow { from { transform:scaleX(0); } } @keyframes pop { 40% { scale:1.12; } } @keyframes glow { 50% { opacity:.35; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation:none !important; transition:none !important; } }
 """
@@ -2235,7 +2235,7 @@ def show(address):
     """Opens the dashboard in its own window with Edge, or else in the normal browser. "--quiet" opens nothing."""
     if "--quiet" in sys.argv:
         return
-    if os.name != "nt" or subprocess.run(f'start "" msedge --app={address}', shell=True, stderr=subprocess.DEVNULL).returncode:
+    if os.name != "nt" or subprocess.run(f'start "" msedge --app={address}', shell=True, stderr=subprocess.DEVNULL, check=False).returncode:
         webbrowser.open(address)
 
 
@@ -2245,7 +2245,7 @@ if __name__ == "__main__":
         server, web = Server(("127.0.0.1", PORT), Handler), Server(("127.0.0.1", WEB_PORT), Handler)
     except OSError:
         show(address)
-        raise SystemExit(f"The dashboard is already running at {address}")
+        raise SystemExit(f"The dashboard is already running at {address}") from None
     threading.Thread(target=run_scans, daemon=True).start()
     threading.Thread(target=read_descriptions, daemon=True).start()
     threading.Thread(target=run_applications, daemon=True).start()

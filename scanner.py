@@ -37,7 +37,7 @@ STATES = dict(zip(
     "Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|"
     "Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|"
     "New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|"
-    "South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming".split("|")))
+    "South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming".split("|"), strict=True))
 US_NAMES = {"us", "usa", "u.s.", "u.s.a.", "united states", "united states of america"}
 # "Dallas, TX", "TX - Dallas" or "Dallas TX"
 STATE_CODE = r"(?:(?:^|[,\-(/|]\s*)|[a-z] (?=[A-Z]{2}\s*(?:[-,(/|]|$)))(%s)\b" % "|".join(STATES)
@@ -254,7 +254,7 @@ def title_matches(job_title, wanted):
     """All words of wanted are in job_title. "cybersecurity" counts as "cyber security"."""
     have = set(words(job_title))
     need = words(wanted)
-    for first, second in zip(need, need[1:]):
+    for first, second in zip(need, need[1:], strict=False):
         if first + second in have:
             have |= {first, second}
     return all(w in have for w in need)
@@ -967,7 +967,7 @@ def main():
     try:
         lock.bind(("127.0.0.1", 47653))
     except OSError:
-        raise SystemExit("Another copy of the scanner is already running.")
+        raise SystemExit("Another copy of the scanner is already running.") from None
 
     signal.signal(signal.SIGINT, request_stop)
     clock = "%Y-%m-%d %H:%M:%S"

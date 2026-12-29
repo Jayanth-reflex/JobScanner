@@ -270,7 +270,7 @@ class Application:
             self.page.wait_for_timeout(700)
             if is_private(self.page.url):
                 raise Halt("Unknown", "The Apply button leads to a private network.")
-            frame, form = self.look(True)
+            _, form = self.look(True)
             text = form["all_text"]
             right_job = right_job or shows_title([d for _, d in in_frames(self.page, READ_DETAIL)], self.job["job title"])
             if right_job and not clicked and CLOSED.search(text):
@@ -315,8 +315,8 @@ class Application:
     def click(self, frame, button):
         try:
             self.at(frame, button["id"]).click()
-        except PlaywrightTimeout:
-            raise Halt("Website error or timeout", f'The button "{button["text"]}" could not be clicked.')
+        except PlaywrightTimeout as error:
+            raise Halt("Website error or timeout", f'The button "{button["text"]}" could not be clicked.') from error
 
     # ---------- answers ----------
 
@@ -454,7 +454,7 @@ class Application:
         try:
             self.at(frame, field["id"]).set_input_files(file)
         except PlaywrightError as error:
-            raise Halt("Resume upload failed", first_line(error))
+            raise Halt("Resume upload failed", first_line(error)) from error
         self.page.wait_for_timeout(3000)  # some sites read the resume and fill in fields themselves
         after = self.look()[1]
         bad = [t for t in after.get("errors", []) if UPLOAD_ERROR.search(t)]
@@ -530,7 +530,7 @@ class Application:
                         if field["kind"] == "many" and other["on"] and other not in found:
                             self.at(frame, other["id"]).uncheck(force=True)
         except PlaywrightError as error:
-            raise Halt("Form field could not be filled", f"{shown_label(field['label'])} ({first_line(error)})")
+            raise Halt("Form field could not be filled", f"{shown_label(field['label'])} ({first_line(error)})") from error
         if not good:
             raise Halt("Form field could not be filled", shown_label(field["label"]))
         return True
