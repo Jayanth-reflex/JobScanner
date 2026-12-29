@@ -1,0 +1,24 @@
+<style>#pdf, #folder { display:none; }
+@media (max-width: 640px) { header { flex-wrap:wrap; gap:8px; padding:10px 12px; } h1 { display:none; } #message { flex:1 1 100%; text-align:left; } .input { height:auto; } main.choosing { display:block; } }
+/* the look of the dashboard. The resume itself stays white like paper */
+COLORS
+body { font-family:"Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--page); } h1, #templates h2 { font-family:Bahnschrift, "Avenir Next", system-ui, sans-serif; } h1 { font-size:20px; } header, .input, #templates { background:var(--surface); border-color:var(--line); color:var(--ink); }
+textarea { background:var(--page); border-color:var(--edge); border-radius:10px; transition:border-color .15s, box-shadow .15s; } textarea:focus-visible { outline:0; border-color:var(--blue); box-shadow:0 0 0 3px color-mix(in srgb, var(--blue) 26%, transparent); } .input p, #templates p, .choice small { color:var(--muted); }
+button { border-radius:10px; color:var(--on); background:var(--blue); transition:transform .15s, background .15s, filter .15s; } button:hover { background:var(--blue); filter:brightness(1.12); } button:active { transform:scale(.97); } button:disabled { color:var(--muted); background:var(--line); filter:none; }
+.plain, .choice { background:none; color:var(--ink); border-color:var(--edge); } .plain:hover, .choice:hover { background:var(--tint); filter:none; } .choice { transition:transform .2s, background .15s; } .choice:hover { transform:translateY(-3px); } .choice[aria-pressed=true] { background:var(--tint); box-shadow:0 0 0 2px var(--blue); }
+#templates:not([hidden]) { animation:side .3s cubic-bezier(.2,.8,.2,1); } @keyframes side { from { opacity:0; transform:translateX(40px); } } .output > .page { box-shadow:0 2px 4px rgba(8,18,22,.12), 0 16px 40px rgba(8,18,22,.18); }
+#message.busy::before { content:""; display:inline-block; width:13px; height:13px; margin-right:8px; vertical-align:-2px; border:2px solid var(--line); border-top-color:var(--blue); border-radius:50%; animation:turn .8s linear infinite; }</style>
+<script>
+save.textContent = 'Save with this job';
+window.openJob = (text, look) => { document.documentElement.dataset.theme = parent.document.documentElement.dataset.theme; input.value = text; input.scrollTop = 0; update(); if (look) useTemplate(look); say(''); };
+window.jobText = () => input.value;
+document.addEventListener('click', async event => {
+  if (event.target !== save) return;
+  event.stopPropagation();
+  const message = document.getElementById('message');
+  say('Making the Word and PDF files...');
+  message.classList.add('busy');
+  say(await parent.saveResume(input.value, template.id));
+  message.classList.remove('busy');
+}, true);
+</script>

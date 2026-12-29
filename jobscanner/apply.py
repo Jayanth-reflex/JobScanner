@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from scanner import CLOSED, READ_DETAIL, STATES, US_NAMES, first_line, in_frames, is_private, shows_title
+from jobscanner.scanner import CLOSED, READ_DETAIL, STATES, US_NAMES, first_line, in_frames, is_private, shows_title
 
 # Every reason a job was not submitted, and what the person can do next.
 REASONS = {

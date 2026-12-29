@@ -6,7 +6,7 @@ import re
 import pytest
 from conftest import PASSWORDS, PROJECT
 
-import dashboard
+from jobscanner import accounts, applying, jobs, scanner, storage
 
 # Every address of the dashboard. test_every_address_is_in_these_lists fails when a new one is missing here.
 READ = ["/data", "/resume", "/made.docx", "/made.pdf", "/live", "/apply-file", "/own-resume"]
@@ -26,7 +26,7 @@ CHANGE_APPLY = [
 OPEN_TO_ALL = ["/", "/login", "/logout", "/resume-to-word.html"]  # no data of a profile in them
 
 LINK = "https://example.com/jobs/12345"
-JOB = dashboard.job_id({"direct link": LINK})
+JOB = jobs.job_id({"direct link": LINK})
 UPLOAD = "0011223344556677"
 # One body that has what each address needs, so that nothing is refused only because something is missing.
 BODY = {
@@ -47,7 +47,7 @@ BODY = {
     "password": "intruder-password",
     "test": False,
     "jobs": [{"link": LINK, "resume": UPLOAD}],
-    **dict.fromkeys(dashboard.TEXT_DETAILS, "intruder"),
+    **dict.fromkeys(applying.TEXT_DETAILS, "intruder"),
     "experience": [],
     "education": [],
     "answers": [],
@@ -59,7 +59,7 @@ BODY = {
 
 def fill(folder, name):
     """Gives a person one job, and private texts that name them."""
-    row = {**dict.fromkeys(dashboard.JOB_FIELDS, ""), "status": "NEW", "company": f"public-{name}", "job title": "Security Analyst", "direct link": LINK}
+    row = {**dict.fromkeys(scanner.JOB_FIELDS, ""), "status": "NEW", "company": f"public-{name}", "job title": "Security Analyst", "direct link": LINK}
     text = ",".join(row) + "\n" + ",".join(row.values()) + "\n"
     for file in ("jobs.csv", "selected.csv"):
         (folder / file).write_text(text, encoding="utf-8")
@@ -119,7 +119,7 @@ def files(folder):
 
 
 def test_passwords_are_only_stored_hashed(profiles, client):
-    assert dashboard.add_profile("dave", "dave-password-1") is None
+    assert accounts.add_profile("dave", "dave-password-1") is None
     ann = client()
     assert ann.login("ann")
     assert json.loads(ann.post("/password", {"old": PASSWORDS["ann"], "new": "ann-password-2"}).body) == {"error": ""}
@@ -130,9 +130,9 @@ def test_passwords_are_only_stored_hashed(profiles, client):
 
 
 def test_the_same_password_gives_another_hash_for_another_person(profiles):
-    dashboard.add_profile("dave", "same-password")
-    dashboard.add_profile("erin", "same-password")
-    people = json.loads(dashboard.USERS.read_text())
+    accounts.add_profile("dave", "same-password")
+    accounts.add_profile("erin", "same-password")
+    people = json.loads(storage.USERS.read_text())
     assert people["dave"]["password"] != people["erin"]["password"]
 
 
@@ -174,7 +174,7 @@ def test_a_post_from_another_website_is_refused(filled, client, ports):
 
 
 def test_every_address_is_in_these_lists():
-    source = (PROJECT / "dashboard.py").read_text(encoding="utf-8")
+    source = (PROJECT / "jobscanner" / "server.py").read_text(encoding="utf-8")
     server = source[source.index("class Handler") : source.index("class Server")]
     found = {path for line in server.splitlines() if "self.path" in line for path in re.findall(r'"(/[\w.-]*)"', line)}
     assert found - {"/made", "/apply-"} == {*READ, *CHANGE, *CHANGE_APPLY, *OPEN_TO_ALL}

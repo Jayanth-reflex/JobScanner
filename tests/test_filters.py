@@ -2,7 +2,7 @@
 
 import pytest
 
-from scanner import is_listing, job_keys, location_matches, matched_titles, requirements, sponsorship, title_matches
+from jobscanner.scanner import is_listing, job_keys, location_matches, matched_titles, requirements, sponsorship, title_matches
 
 
 @pytest.mark.parametrize(
