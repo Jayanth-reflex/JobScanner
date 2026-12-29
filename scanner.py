@@ -1,4 +1,5 @@
 """Job link scanner. See README.md for how to run it."""
+
 import argparse
 import csv
 import functools
@@ -20,8 +21,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).parent
-JOB_FIELDS = ["status", "matched title", "company", "job title", "location",
-              "direct link", "source link", "date checked", "years", "requires", "sponsorship"]
+JOB_FIELDS = ["status", "matched title", "company", "job title", "location", "direct link", "source link", "date checked", "years", "requires", "sponsorship"]
 FAILED_FIELDS = ["source link", "job link", "reason"]
 MAX_PAGES = 1000
 CHECK_GAP = 6  # seconds between job pages, so sites don't answer "too many requests"
@@ -30,14 +30,18 @@ SITE_MINUTES = 15  # longest time to read one site's list
 SITES_AT_ONCE = 4
 log = logging.getLogger("scanner")
 
-STATES = dict(zip(
-    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY "
-    "NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(),
-    "Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District of Columbia|Florida|"
-    "Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|"
-    "Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|"
-    "New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|"
-    "South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming".split("|")))
+STATES = dict(
+    zip(
+        "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY "
+        "NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(),
+        "Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District of Columbia|Florida|"
+        "Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|"
+        "Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|"
+        "New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|"
+        "South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming".split("|"),
+        strict=True,
+    )
+)
 US_NAMES = {"us", "usa", "u.s.", "u.s.a.", "united states", "united states of america"}
 # "Dallas, TX", "TX - Dallas" or "Dallas TX"
 STATE_CODE = r"(?:(?:^|[,\-(/|]\s*)|[a-z] (?=[A-Z]{2}\s*(?:[-,(/|]|$)))(%s)\b" % "|".join(STATES)
@@ -46,19 +50,31 @@ US_PATTERN = re.compile(r"\bUSA?\b|\bU\.S\.|\bUnited States\b|\b(?:%s)\b|" % "|"
 # Staffing sites with US jobs often list jobs here too, sometimes as only "Pune,".
 INDIA = re.compile(r"\b(India|Pune|Hyderabad|Bangalore|Bengaluru|Chennai|Mumbai|Noida|Gurgaon|Gurugram|Delhi|Kolkata)\b", re.I)
 
-BLOCKED = re.compile(r"captcha|security check|confirm (that )?you(['’]re| are) (a )?human|verify (that )?you are (a )?human|access denied|unusual traffic|just a moment|"
-                     r"request blocked|are you a robot|checking your browser", re.I)
-CLOSED = re.compile(r"no longer (accepting|available|open|active|posted)|"
-                    r"(job|position|role|posting|requisition|vacancy)( posting)? (has been|has|is|was)( now)? "
-                    r"(filled|closed|expired|removed)|applications? (are|is|have|has)( now)? closed", re.I)
+BLOCKED = re.compile(
+    r"captcha|security check|confirm (that )?you(['’]re| are) (a )?human|verify (that )?you are (a )?human|access denied|unusual traffic|just a moment|"
+    r"request blocked|are you a robot|checking your browser",
+    re.I,
+)
+CLOSED = re.compile(
+    r"no longer (accepting|available|open|active|posted)|"
+    r"(job|position|role|posting|requisition|vacancy)( posting)? (has been|has|is|was)( now)? "
+    r"(filled|closed|expired|removed)|applications? (are|is|have|has)( now)? closed",
+    re.I,
+)
 TEMPORARY = re.compile(r"^(?:page looks broken: )?error (429|5\d\d)|^Page\.|^site blocked|timeout|net::", re.I)
-DESCRIPTION = re.compile(r"responsibilit|qualification|requirement|description|skills|experience|duties|"
-                         r"what you|about the (role|job)", re.I)
+DESCRIPTION = re.compile(
+    r"responsibilit|qualification|requirement|description|skills|experience|duties|"
+    r"what you|about the (role|job)",
+    re.I,
+)
 # What the address of a job page usually has in it. Only used to notice a page where no job list loaded.
 JOB_LINK = re.compile(r"(job|position|opening|vacanc|career|requisition|posting|opportunit)[^?#]*/[^/?#]*\w|\d{4,}", re.I)
 ACCOUNT_LINK = re.compile(r"log-?in|sign-?(in|up)|register", re.I)
-LISTING_PATH = re.compile(r"^(careers?|jobs?|all-jobs|openings|open-positions|positions|vacancies|search|"
-                          r"job-?search|search-?(jobs|results)|hotjobs|home|index(\.\w+)?|en|en-us)$", re.I)
+LISTING_PATH = re.compile(
+    r"^(careers?|jobs?|all-jobs|openings|open-positions|positions|vacancies|search|"
+    r"job-?search|search-?(jobs|results)|hotjobs|home|index(\.\w+)?|en|en-us)$",
+    re.I,
+)
 
 # Shared by the page scripts below. HREF gives the address the browser resolved from the page or iframe.
 JS_HELPERS = r"""
@@ -73,7 +89,10 @@ const TITLE = t => LINES(t).find(s => /[a-z]{2}/i.test(s) && !GENERIC.test(s) &&
 """
 
 # Reads every link in one frame, with the job title and location shown next to it.
-READ_JOBS = "() => {" + JS_HELPERS + r"""
+READ_JOBS = (
+    "() => {"
+    + JS_HELPERS
+    + r"""
 const PLACE = /\b(remote|hybrid|[A-Z][a-z]+,\s*[A-Z]{2}|USA?|United States|India)\b/;
 const out = [];
 for (const a of document.querySelectorAll('a[href]')) {
@@ -109,9 +128,13 @@ for (const a of document.querySelectorAll('a[href]')) {
 }
 return out;
 }"""
+)
 
 # Finds job titles that have no link and only open on click.
-READ_CLICK_JOBS = "() => {" + JS_HELPERS + r"""
+READ_CLICK_JOBS = (
+    "() => {"
+    + JS_HELPERS
+    + r"""
 const out = [];
 for (const e of document.querySelectorAll('body *')) {
   const text = (e.innerText || '').trim();
@@ -123,17 +146,25 @@ for (const e of document.querySelectorAll('body *')) {
 }
 return out;
 }"""
+)
 
-CLICK_JOB = "([title, nth]) => {" + JS_HELPERS + r"""
+CLICK_JOB = (
+    "([title, nth]) => {"
+    + JS_HELPERS
+    + r"""
 const found = [...document.querySelectorAll('body *')].filter(e =>
   !e.children.length && (e.innerText || '').trim() === title && VISIBLE(e) && !(e.closest('a') && HREF(e.closest('a'))));
 if (!found[nth]) return false;
 found[nth].click();
 return true;
 }"""
+)
 
 # Clicks "Load more", "Next" or the next page number. Returns a key for the control it clicked, or null.
-CLICK_NEXT = "([page, skip]) => {" + JS_HELPERS + r"""
+CLICK_NEXT = (
+    "([page, skip]) => {"
+    + JS_HELPERS
+    + r"""
 const MORE = /^(load more( .{1,20})?|(show|view|see) more( (jobs|results|positions|openings|roles))?|more (jobs|results|positions|openings))$/i;
 const BARE = /^(show|view|see) more$/i;  // also used for "read more" links, so it needs extra checks
 const NEXT = /^(next( page| results)?|go to next page)?\s*[›»>→]*$/i;
@@ -161,8 +192,12 @@ if (!found.length) return null;
 found[0][2].click();
 return found[0][1];
 }"""
+)
 
-READ_DETAIL = "() => {" + JS_HELPERS + r"""
+READ_DETAIL = (
+    "() => {"
+    + JS_HELPERS
+    + r"""
 const post = {};
 const visit = x => {
   if (Array.isArray(x)) return x.forEach(visit);
@@ -217,6 +252,7 @@ return {
   closed: post.closed || '',
 };
 }"""
+)
 
 
 # ---------- stopping ----------
@@ -246,6 +282,7 @@ def pause(seconds):
 
 # ---------- matching ----------
 
+
 def words(text):
     return re.findall(r"[a-z0-9+#]+", text.lower())
 
@@ -254,7 +291,7 @@ def title_matches(job_title, wanted):
     """All words of wanted are in job_title. "cybersecurity" counts as "cyber security"."""
     have = set(words(job_title))
     need = words(wanted)
-    for first, second in zip(need, need[1:]):
+    for first, second in zip(need, need[1:], strict=False):
         if first + second in have:
             have |= {first, second}
     return all(w in have for w in need)
@@ -299,6 +336,7 @@ def is_private(url):
 
 class Gate(socketserver.StreamRequestHandler):
     """Every connection of the browser goes through here, also of a redirect or a frame. Only public addresses are let through."""
+
     timeout, rbufsize = 30, 0
 
     def handle(self):
@@ -366,17 +404,28 @@ def link_key(url):
 
 
 NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split()
-YEARS = re.compile(r"(?<![\d.$])(\d{1,2})\s*\+?(?:\s*(?:-|–|—|to)\s*\d{1,2})?\s*\+?\s*(?:or more |plus )?(?:years?|yrs?)\b(?!\W+(?:degree|college|contract|old|program))", re.I)
-USED_FOR = re.compile(r"(?<!within )(?<!next )(?<!last )(?<!past )(?<!every )(?<!first )(?<![\d.$])\b\d{1,2}\s*(?:years?|yrs?)\W+(?:in|with|working|as)\b"
-                      r"(?!\W+(?:a row|total|length|advance|business|college|school|the (?:future|past|company|us)|us|our)\b)", re.I)  # "2 years in a SOC"
+YEARS = re.compile(
+    r"(?<![\d.$])(\d{1,2})\s*\+?(?:\s*(?:-|–|—|to)\s*\d{1,2})?\s*\+?\s*(?:or more |plus )?(?:years?|yrs?)\b(?!\W+(?:degree|college|contract|old|program))", re.I
+)
+USED_FOR = re.compile(
+    r"(?<!within )(?<!next )(?<!last )(?<!past )(?<!every )(?<!first )(?<![\d.$])\b\d{1,2}\s*(?:years?|yrs?)\W+(?:in|with|working|as)\b"
+    r"(?!\W+(?:a row|total|length|advance|business|college|school|the (?:future|past|company|us)|us|our)\b)",
+    re.I,
+)  # "2 years in a SOC"
 OPTIONAL = re.compile(r"prefer|nice to have|desired|desirable|bonus|\bplus\b(?! years)|\bpluses\b|a big plus|ideally", re.I)
 NEEDED = re.compile(r"requir|qualif|must have|minimum|basic|responsib|what you|skills|benefits|about", re.I)
 COMPANY_AGE = re.compile(r"we have|we've|has been|founded|in business|serving|history|for (over|more than|nearly)", re.I)
 CITIZEN = re.compile(r"\b(US|USA|United States|American)\W+citizen|citizenship\W+(is |are )?(required|needed|must)|must be (a )?citizen|\bUSC only", re.I)
-NOT_ONLY_CITIZEN = re.compile(r"regardless|without regard|discriminat|citizenship status|green card|permanent resident|\bGC\b|\bEAD\b|H-?1B|"
-                              r"not (be )?(required|needed)|no citizenship|or authorized|citizenship and immigration|\bnon\W?citizen", re.I)
-CLEARANCE = re.compile(r"\b(security|secret|government|federal|DoD|DoE|active|public trust|level|obtain\w*( and maintain)?( an?)?)\W+clearance|"
-                       r"clearance\W+(is |level )?(required|needed)|clearance(\W+level)?\s*:|\bTS\W?SCI|top secret|\bpolygraph|\bpublic trust\b|\b[LQ] clearance", re.I)
+NOT_ONLY_CITIZEN = re.compile(
+    r"regardless|without regard|discriminat|citizenship status|green card|permanent resident|\bGC\b|\bEAD\b|H-?1B|"
+    r"not (be )?(required|needed)|no citizenship|or authorized|citizenship and immigration|\bnon\W?citizen",
+    re.I,
+)
+CLEARANCE = re.compile(
+    r"\b(security|secret|government|federal|DoD|DoE|active|public trust|level|obtain\w*( and maintain)?( an?)?)\W+clearance|"
+    r"clearance\W+(is |level )?(required|needed)|clearance(\W+level)?\s*:|\bTS\W?SCI|top secret|\bpolygraph|\bpublic trust\b|\b[LQ] clearance",
+    re.I,
+)
 NO_CLEARANCE = re.compile(r"\bRACF\b|\bACF2\b|not (be )?(required|needed)|no (security |active )?clearance|clearance\W+(level\W+)?(none|n/a|not?\b)", re.I)
 
 
@@ -387,8 +436,12 @@ def requirements(text):
     text = re.sub(r"(clearance(?: level)?[ \t]*:)\s*\n\s*(?!.*:[ \t]*(?:\n|$))", r"\1 ", text, flags=re.I)  # its value is on the next line
     text = re.sub(r"clearance(?: level)?[ \t]*:[ \t]*(?=\n)", "", text, flags=re.I)
     text = re.sub(r"\bU\.\s?S\.(\s?A\.)?", "US", text)
-    text = re.sub(r"\b(%s)\b(\s*\(\d+\))?(?=\W{0,3}(?:or more |plus |to \w+ )?(?:years|yrs))" % "|".join(NUMBERS),
-                  lambda m: str(NUMBERS.index(m.group(1).lower())), text, flags=re.I)
+    text = re.sub(
+        r"\b(%s)\b(\s*\(\d+\))?(?=\W{0,3}(?:or more |plus |to \w+ )?(?:years|yrs))" % "|".join(NUMBERS),
+        lambda m: str(NUMBERS.index(m.group(1).lower())),
+        text,
+        flags=re.I,
+    )
     text = re.sub(r"\((\d+)\+?\)(?=\s*(?:or more |plus )?(?:years|yrs))", r"\1", text)
     years, needs, optional_part = [], set(), False
     for line in re.split(r"\n+|(?<=[.;!?])\s+", text):
@@ -402,7 +455,7 @@ def requirements(text):
             continue
         found, end = [], 0
         for m in YEARS.finditer(line):
-            n, between, end = int(m.group(1)), line[end:m.start()], m.end()
+            n, between, end = int(m.group(1)), line[end : m.start()], m.end()
             if n > 20:
                 continue
             if found and re.search(r"\bor\b[^,;]{0,40}$", between, re.I):
@@ -421,9 +474,12 @@ VISA = re.compile(r"\bvisas?\b|\bH-?1-?B|immigration|work (authori[sz]ation|perm
 SPONSOR = re.compile(r"\bsponsor(s|ed|ing|ships?)?\b", re.I)
 NO_SPONSOR = re.compile(r"\b(no|not|non|without|unable|cannot|can't|won't|don't|doesn't|isn't|aren't|never|neither|nor|unavailable|ineligible)\b", re.I)
 CANNOT_SPONSOR = re.compile(r"\b(cannot|can't|not|unable to|won't|don't|doesn't)\W+(\w+\W+){0,2}sponsor\b", re.I)
-OFFERS = re.compile(r"\b(we|will|can|may|do|does|able|willing|open|happy|company|employer|client)\b[^?]{0,60}\bsponsor(s|ing)?\b|"
-                    r"sponsorship\W+(is |are |may be |can be |will be )?(available|offered|provided|possible|considered|yes)\b|"
-                    r"\b(offers?|offering|provides?|providing|available|eligible)\b[^?]{0,40}\bsponsorship", re.I)
+OFFERS = re.compile(
+    r"\b(we|will|can|may|do|does|able|willing|open|happy|company|employer|client)\b[^?]{0,60}\bsponsor(s|ing)?\b|"
+    r"sponsorship\W+(is |are |may be |can be |will be )?(available|offered|provided|possible|considered|yes)\b|"
+    r"\b(offers?|offering|provides?|providing|available|eligible)\b[^?]{0,40}\bsponsorship",
+    re.I,
+)
 TAKES_H1B = re.compile(r"H-?1-?B\b[^.?]{0,40}\b(welcome|accepted|considered|transfers?|ok|okay)\b", re.I)
 ASKS = re.compile(r"\?|\b(do|will|would|are) you\b|\bI (will|do|am|require)\b", re.I)
 
@@ -479,16 +535,30 @@ def read_board(context, board):
         raise RuntimeError(f"{kind} API answered {response.status} for {name}")
     data = response.json()
     if kind == "greenhouse":
-        return [{"href": j["absolute_url"], "title": j["title"], "location": (j.get("location") or {}).get("name") or "",
-                 "company": j.get("company_name") or name} for j in data["jobs"]]
+        return [
+            {"href": j["absolute_url"], "title": j["title"], "location": (j.get("location") or {}).get("name") or "", "company": j.get("company_name") or name}
+            for j in data["jobs"]
+        ]
     if kind == "lever":
-        return [{"href": j["hostedUrl"], "title": j["text"], "company": name,
-                 "location": ", ".join(filter(None, [(j.get("categories") or {}).get("location"), j.get("country")]))}
-                for j in data]
-    return [{"href": j["jobUrl"], "title": j["title"], "company": name,
-             "location": ", ".join(filter(None, [j.get("location"), ((j.get("address") or {}).get("postalAddress")
-                                                                      or {}).get("addressCountry")]))}
-            for j in data["jobs"] if j.get("isListed", True)]
+        return [
+            {
+                "href": j["hostedUrl"],
+                "title": j["text"],
+                "company": name,
+                "location": ", ".join(filter(None, [(j.get("categories") or {}).get("location"), j.get("country")])),
+            }
+            for j in data
+        ]
+    return [
+        {
+            "href": j["jobUrl"],
+            "title": j["title"],
+            "company": name,
+            "location": ", ".join(filter(None, [j.get("location"), ((j.get("address") or {}).get("postalAddress") or {}).get("addressCountry")])),
+        }
+        for j in data["jobs"]
+        if j.get("isListed", True)
+    ]
 
 
 def in_frames(page, script, arg=None):
@@ -515,9 +585,11 @@ def page_items(page):
 def open_listing(page, url):
     response = page.goto(url, wait_until="domcontentloaded", timeout=60000)
     if response and response.status >= 400:
-        raise RuntimeError(f"site answered with error {response.status}"
-                           + (" (blocked or needs a login)" if response.status in (401, 403) else "")
-                           + (" (too many requests)" if response.status == 429 else ""))
+        raise RuntimeError(
+            f"site answered with error {response.status}"
+            + (" (blocked or needs a login)" if response.status in (401, 403) else "")
+            + (" (too many requests)" if response.status == 429 else "")
+        )
     try:
         page.wait_for_load_state("networkidle", timeout=15000)
     except PlaywrightError:
@@ -550,9 +622,9 @@ def place_on_page(frames, title):
         for i, t in enumerate(texts):
             label = re.match(r"(?:job )?location\s*:?\s*(.*)$", t, re.I)
             if label and len(t) < 80:
-                return label.group(1) or " ".join(texts[i + 1:i + 2])[:80]
+                return label.group(1) or " ".join(texts[i + 1 : i + 2])[:80]
             if squash(title) in squash(t) and len(t) < len(title) + 40:
-                for near in texts[i + 1:i + 6]:
+                for near in texts[i + 1 : i + 6]:
                     if re.fullmatch(r"[A-Z][A-Za-z .'-]{2,30},[A-Za-z ]{0,25}", near):
                         return near.strip()
     return ""
@@ -611,13 +683,23 @@ def read_site(context, source, titles, fail):
 
     page = context.new_page()
     errors = set()  # refused background requests, which can leave the list empty or short
-    page.on("response", lambda x: errors.add(x.status) if (x.status == 429 or x.status >= 500)
-            and x.request.resource_type in ("xhr", "fetch") and urlsplit(x.url).netloc == urlsplit(page.url).netloc else None)
+    page.on(
+        "response",
+        lambda x: (
+            errors.add(x.status)
+            if (x.status == 429 or x.status >= 500) and x.request.resource_type in ("xhr", "fetch") and urlsplit(x.url).netloc == urlsplit(page.url).netloc
+            else None
+        ),
+    )
     try:
         open_listing(page, source)
-        urls = " ".join(f.url for f in page.frames) + " " + " ".join(
-            u for _, found in in_frames(page, "() => [...document.querySelectorAll('a[href],script[src]')].map(e => e.href || e.src)")
-            for u in found)
+        urls = (
+            " ".join(f.url for f in page.frames)
+            + " "
+            + " ".join(
+                u for _, found in in_frames(page, "() => [...document.querySelectorAll('a[href],script[src]')].map(e => e.href || e.src)") for u in found
+            )
+        )
         board = find_board(urls)
         if board:
             try:
@@ -634,8 +716,7 @@ def read_site(context, source, titles, fail):
                 if job["href"] not in jobs or (job["own"] and not jobs[job["href"]]["own"]):
                     jobs[job["href"]] = job
             linked = {squash(job["title"]) for job in found}
-            on_page = [t for _, texts in in_frames(page, READ_CLICK_JOBS) for t in texts
-                       if squash(t) not in linked and matched_titles(t, titles)]
+            on_page = [t for _, texts in in_frames(page, READ_CLICK_JOBS) for t in texts if squash(t) not in linked and matched_titles(t, titles)]
             items = page_items(page)
             grows = page_no > 1 and first <= items  # "Load more" keeps the earlier jobs on the page
             for i, title in enumerate(on_page):
@@ -715,6 +796,7 @@ def click_for_url(context, source, page_no, title, nth):
 
 # ---------- checking one job link ----------
 
+
 def check_job(browser, job, source):
     """Open the link in a fresh session. Returns (reason it failed or None, details)."""
     if is_listing(job["href"], source):
@@ -725,8 +807,10 @@ def check_job(browser, job, source):
     try:
         page = context.new_page()
         broken = []  # the site's own style files that did not load, which leaves the page unreadable
-        page.on("response", lambda r: r.status >= 400 and r.request.resource_type == "stylesheet"
-                and urlsplit(r.url).netloc == urlsplit(page.url).netloc and broken.append(r))
+        page.on(
+            "response",
+            lambda r: r.status >= 400 and r.request.resource_type == "stylesheet" and urlsplit(r.url).netloc == urlsplit(page.url).netloc and broken.append(r),
+        )
         response = page.goto(job["href"], wait_until="domcontentloaded", timeout=60000)
         if response and response.status >= 400:
             return f"error {response.status}" + (" (too many requests)" if response.status == 429 else ""), None
@@ -786,6 +870,7 @@ def first_line(error):
 
 # ---------- files ----------
 
+
 def read_lines(name):
     lines = [s.strip() for s in (HERE / name).read_text(encoding="utf-8-sig").splitlines()]
     return list(dict.fromkeys(s for s in lines if s))
@@ -813,6 +898,7 @@ def load_jobs(name="jobs.csv"):
 
 
 # ---------- one scan ----------
+
 
 def scan(location):
     titles, sources = read_lines("jobs.txt"), read_lines("links.txt")
@@ -878,11 +964,18 @@ def scan(location):
                 fail(source, job["href"], checked[key])
                 continue
             row = {
-                "status": "", "matched title": "; ".join(matched),
+                "status": "",
+                "matched title": "; ".join(matched),
                 "company": job.get("company") or info["company"] or urlsplit(job["href"]).netloc.removeprefix("www."),
-                "job title": job["title"], "location": place, "direct link": job["href"],
-                "source link": source, "date checked": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                "years": info["years"], "requires": info["requires"], "sponsorship": info["sponsorship"]}
+                "job title": job["title"],
+                "location": place,
+                "direct link": job["href"],
+                "source link": source,
+                "date checked": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "years": info["years"],
+                "requires": info["requires"],
+                "sponsorship": info["sponsorship"],
+            }
             for text in ("company", "job title", "location"):  # Excel would run a text that starts like a formula
                 row[text] = row[text].lstrip("=+-@\t\r\n ")
             row["status"] = "SEEN" if job_keys(row) & seen else "NEW"
@@ -944,11 +1037,11 @@ def scan(location):
     log.info("Jobs found for each source link:")
     for source in sources:
         log.info("  %4d  %s", sum(r["source link"] == source for r in found), source)
-    log.info("Total: %d jobs (%d new), %d failures. See jobs.csv and failed.csv.",
-             len(found), sum(r["status"] == "NEW" for r in found), len(failures))
+    log.info("Total: %d jobs (%d new), %d failures. See jobs.csv and failed.csv.", len(found), sum(r["status"] == "NEW" for r in found), len(failures))
 
 
 # ---------- schedule ----------
+
 
 def main():
     global HERE
@@ -960,14 +1053,18 @@ def main():
     args = parser.parse_args()
     HERE = args.folder
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S",
-                        handlers=[logging.StreamHandler(), logging.FileHandler(HERE / "scanner.log", encoding="utf-8")])
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(message)s",
+        datefmt="%H:%M:%S",
+        handlers=[logging.StreamHandler(), logging.FileHandler(HERE / "scanner.log", encoding="utf-8")],
+    )
 
     lock = socket.socket()  # held until this program ends, so a second copy cannot scan at the same time
     try:
         lock.bind(("127.0.0.1", 47653))
     except OSError:
-        raise SystemExit("Another copy of the scanner is already running.")
+        raise SystemExit("Another copy of the scanner is already running.") from None
 
     signal.signal(signal.SIGINT, request_stop)
     clock = "%Y-%m-%d %H:%M:%S"

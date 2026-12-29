@@ -1,4 +1,5 @@
 """Reads the description of a job, and makes the Word file and PDF of a resume with the converter page."""
+
 import base64
 
 from playwright.sync_api import Error as PlaywrightError
