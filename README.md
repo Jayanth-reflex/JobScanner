@@ -4,7 +4,7 @@ Scans career pages for your job roles and shows direct links to the matching job
 
 ## Install
 
-1. Unzip the folder to a place where it can stay, such as `C:\JobScanner`. Do not start the files from inside the zip.
+1. On the GitHub page of this project choose "Code" and "Download ZIP", or use `git clone`. Put the folder in a place where it can stay, such as `C:\JobScanner`. Do not start the files from inside the zip.
 2. Double-click `install.bat`. If Windows warns about an unknown app, choose "More info" and "Run anyway".
 3. It installs Python if needed and a browser for reading job pages. Then it asks for the first username and password. That person is the owner, who can see and change every profile. After that you can add more people.
 4. Double-click "Job scanner" on the desktop. It opens in its own window. Log in, add links and job roles under "Scan settings", then click "Scan now".
@@ -65,6 +65,37 @@ Close the job scanner on both PCs. Copy the `profiles` folder from the old PC in
 - "Selected jobs" shows the full description of each job, with a button to copy it. "Make with the converter" turns resume text into Word and PDF, and "Upload resume" takes a file you already have. The switch at the top chooses one resume for all jobs or one for each job.
 - "Bad links" lists every link that failed, with the reason. Blocked sites and sites that need a login are listed there.
 
+## Update an older copy
+
+Close the job scanner and keep the `profiles` folder. Copy the new files over the old ones, including the whole `jobscanner` folder, then double-click `install.bat`. It keeps the profiles. In versions without a `jobscanner` folder, `apply.py`, `resumes.py` and `resume-to-word.html` were next to `start.bat`. You can delete those three.
+
 ## Remove it
 
 Run `web-link-off.bat`, close the job scanner, then delete this folder, `%LOCALAPPDATA%\JobScanner`, and the "Job scanner" shortcuts on the desktop and in the Startup folder (`shell:startup`).
+
+## For developers
+
+It needs Python 3.12 or newer. The only package needed to run is Playwright. The dashboard also starts on macOS, but the `.bat` files and the web link setup are only for Windows.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+python -m playwright install chromium
+```
+
+| Task | Command |
+| --- | --- |
+| Add a person | `python add_profile.py` |
+| Start the dashboard at http://127.0.0.1:8765 | `python dashboard.py` (`--quiet` opens no window) |
+| Scan once without the dashboard | `python scanner.py --location US --once --folder <folder with jobs.txt and links.txt>` |
+| Tests | `python -m pytest` |
+| Lint and format | `ruff check .` and `ruff format .` |
+
+Without `--once` the scanner repeats every 240 minutes; `--gap-minutes` changes that. It writes `jobs.csv`, `failed.csv` and `scanner.log` to the folder.
+
+The tests use temporary profiles and a made-up job site on this computer. They never open a real job site.
+
+[INDEX.md](INDEX.md) says what each file is for.
+
+Everything personal is in the `profiles` folder, which git ignores. Never commit it.
