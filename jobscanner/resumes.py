@@ -5,7 +5,7 @@ import base64
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
-from scanner import check_job, first_line, launch
+from jobscanner.scanner import check_job, first_line, launch
 
 
 def read_description(link, title, source):

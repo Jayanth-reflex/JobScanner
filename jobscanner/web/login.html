@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Job scanner</title>
+THEME<style>COLORS
+* { box-sizing:border-box; } body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px 20px; overflow:hidden auto; font:16px/1.5 "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--page); }
+.big { position:fixed; width:150vmax; height:150vmax; left:50%; top:50%; margin:-75vmax; border-radius:50%; opacity:.5; background:repeating-radial-gradient(circle, transparent 0 calc(9vmax - 1px), var(--edge) calc(9vmax - 1px) 9vmax); mask:radial-gradient(circle, #000, transparent 60%); }
+.big::before { content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(transparent 80%, var(--blue)); animation:turn 7s linear infinite; }
+main { position:relative; width:100%; max-width:380px; padding:32px 30px; background:var(--surface); border:1px solid var(--line); border-radius:18px; box-shadow:0 20px 60px rgba(8,18,22,.22); animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards; }
+.radar { width:52px; height:52px; } .radar::before { animation:turn 2.6s linear infinite; }
+h1 { font:600 30px/1.1 Bahnschrift, "Avenir Next", system-ui, sans-serif; margin:14px 0 18px; } p { margin:0 0 12px; font-weight:600; color:#b3261e; } [data-theme=dark] p { color:#ff9d94; } p:not(:empty) { animation:drop .3s; }
+label { display:block; font-weight:600; font-size:14px; } input { font:inherit; display:block; width:100%; padding:11px 13px; margin:5px 0 16px; color:inherit; background:var(--page); border:1px solid var(--edge); border-radius:10px; transition:border-color .15s, box-shadow .15s; }
+input:focus { outline:0; border-color:var(--blue); box-shadow:0 0 0 3px color-mix(in srgb, var(--blue) 28%, transparent); }
+button { font:inherit; font-weight:600; width:100%; min-height:48px; margin-top:4px; color:var(--on); background:var(--blue); border:0; border-radius:10px; cursor:pointer; transition:transform .15s, filter .15s; } button:hover { filter:brightness(1.12); transform:translateY(-1px); } button:active { transform:scale(.98); } button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }</style></head>
+<body><div class="big" aria-hidden="true"></div><main><span class="radar" aria-hidden="true"></span><h1>Job scanner</h1><p role="alert">ERROR</p>
+<form method="post" action="/login"><label>Username <input name="username" autocomplete="username" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Log in</button></form></main>
+</body></html>

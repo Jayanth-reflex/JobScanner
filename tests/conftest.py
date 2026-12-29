@@ -16,12 +16,24 @@ from playwright.sync_api import sync_playwright
 PROJECT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT))
 
-import apply  # noqa: E402
-import dashboard  # noqa: E402
-import scanner  # noqa: E402
+from jobscanner import accounts, applying, job_resumes, scanner, scans, server, storage  # noqa: E402
+from jobscanner import apply as apply_module  # noqa: E402
 
 PASSWORDS = {"ann": "ann-password-1", "bob": "bob-password-1", "cat": "cat-password-1"}  # ann is the owner
-MEMORY = ("cache", "sessions", "started", "wrong", "asked", "problems", "now_applying", "live", "watching", "stopped", "apply_threads", "last_applied")
+MEMORY = (
+    storage.cache,
+    accounts.sessions,
+    accounts.started,
+    accounts.wrong,
+    scans.asked,
+    job_resumes.problems,
+    applying.now_applying,
+    applying.live,
+    applying.watching,
+    applying.stopped,
+    applying.apply_threads,
+    applying.last_applied,
+)
 
 
 @pytest.fixture(scope="session")
@@ -30,7 +42,7 @@ def people():
     made = {}
     for i, (name, password) in enumerate(PASSWORDS.items()):
         salt = f"{i + 1:02}" * 16
-        made[name] = {"name": name, "folder": f"folder-{name}", "owner": name == "ann", "salt": salt, "password": dashboard.hashed(password, salt)}
+        made[name] = {"name": name, "folder": f"folder-{name}", "owner": name == "ann", "salt": salt, "password": accounts.hashed(password, salt)}
     return made
 
 
@@ -39,14 +51,14 @@ def profiles(tmp_path, monkeypatch, people):
     """Points the dashboard at a temporary folder, so that no test can reach the real profiles."""
     folder = tmp_path / "profiles"
     folder.mkdir()
-    monkeypatch.setattr(dashboard, "PROFILES", folder)
-    monkeypatch.setattr(dashboard, "USERS", folder / "users.json")
+    monkeypatch.setattr(storage, "PROFILES", folder)
+    monkeypatch.setattr(storage, "USERS", folder / "users.json")
     monkeypatch.setattr(scanner, "HERE", tmp_path)
-    for name in MEMORY:
-        getattr(dashboard, name).clear()
+    for kept in MEMORY:
+        kept.clear()
     for person in people.values():
         (folder / person["folder"]).mkdir()
-    dashboard.save(dashboard.USERS, json.dumps(people))
+    storage.save(storage.USERS, json.dumps(people))
     return folder
 
 
@@ -86,16 +98,16 @@ class Client:
 @pytest.fixture
 def ports(monkeypatch):
     """Runs the dashboard on two free ports: the one for this PC, and the one for the web link."""
-    servers = [dashboard.Server(("127.0.0.1", 0), dashboard.Handler) for _ in range(2)]
-    pc, web = (server.server_port for server in servers)
-    monkeypatch.setattr(dashboard, "PORT", pc)
-    monkeypatch.setattr(dashboard, "WEB_PORT", web)
-    for server in servers:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+    servers = [server.Server(("127.0.0.1", 0), server.Handler) for _ in range(2)]
+    pc, web = (one.server_port for one in servers)
+    monkeypatch.setattr(server, "PORT", pc)
+    monkeypatch.setattr(server, "WEB_PORT", web)
+    for one in servers:
+        threading.Thread(target=one.serve_forever, daemon=True).start()
     yield pc, web
-    for server in servers:
-        server.shutdown()
-        server.server_close()
+    for one in servers:
+        one.shutdown()
+        one.server_close()
 
 
 @pytest.fixture
@@ -197,12 +209,10 @@ class Applicant:
         self.client, self.folder, self.site = client, folder, site
 
     def select(self, *links):
-        rows = [
-            {**dict.fromkeys(dashboard.JOB_FIELDS, ""), "status": "NEW", "company": "Example Inc", "job title": TITLE, "direct link": link} for link in links
-        ]
+        rows = [{**dict.fromkeys(scanner.JOB_FIELDS, ""), "status": "NEW", "company": "Example Inc", "job title": TITLE, "direct link": link} for link in links]
         scanner.HERE = self.folder
         scanner.write_csv("jobs.csv", scanner.JOB_FIELDS, rows)
-        dashboard.cache.clear()  # the dashboard waits a second before it reads a changed file again
+        storage.cache.clear()  # the dashboard waits a second before it reads a changed file again
         for link in links:
             assert json.loads(self.client.post("/select", {"link": link, "on": True}).body) == {"error": ""}
 
@@ -215,7 +225,7 @@ class Applicant:
     def start(self, link):
         """Clicks Apply and waits until the queue is empty."""
         assert self.queue(link) == ""
-        dashboard.apply_queue(self.folder)
+        applying.apply_queue(self.folder)
 
     def test_mode(self, on):
         assert json.loads(self.client.post("/apply-test", {"on": on}).body) == {"error": ""}
@@ -227,14 +237,14 @@ class Applicant:
 @pytest.fixture
 def applicant(client, profiles, site, monkeypatch):
     # Only here: the made-up job site has no encryption and runs on this computer, which apply.py refuses otherwise.
-    monkeypatch.setattr(apply, "UNSAFE", "none")
-    monkeypatch.setattr(apply, "is_private", lambda url: False)
-    monkeypatch.setattr(dashboard, "launch", launch_offline)
-    monkeypatch.setattr(dashboard, "APPLY_PAUSE", 0)
+    monkeypatch.setattr(apply_module, "UNSAFE", "none")
+    monkeypatch.setattr(apply_module, "is_private", lambda url: False)
+    monkeypatch.setattr(applying, "launch", launch_offline)
+    monkeypatch.setattr(applying, "APPLY_PAUSE", 0)
     bob = client()
     assert bob.login("bob")
     details = {
-        **dict.fromkeys(dashboard.TEXT_DETAILS, ""),
+        **dict.fromkeys(applying.TEXT_DETAILS, ""),
         "first_name": "Test",
         "last_name": "Person",
         "email": "test@example.com",
@@ -291,5 +301,5 @@ class Clock:
 @pytest.fixture
 def clock(monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(dashboard, "time", clock)
+    monkeypatch.setattr(accounts, "time", clock)
     return clock

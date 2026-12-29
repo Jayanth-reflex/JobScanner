@@ -7,9 +7,8 @@ import pytest
 from conftest import PROJECT
 from playwright.sync_api import Error as PlaywrightError
 
-import dashboard
-import scanner
-from scanner import requirements
+from jobscanner import accounts, scanner, storage
+from jobscanner.scanner import requirements
 
 
 def test_a_name_that_leads_to_this_computer_is_blocked(scanner_page, site, private_name):
@@ -53,13 +52,13 @@ def test_other_pages_and_forms_still_work(scanner_page, site, monkeypatch):
 
 
 def test_a_new_profile_needs_a_password_of_10_characters():
-    assert dashboard.add_profile("dave", "abcdefghi")
-    assert "dave" not in dashboard.users()
-    assert dashboard.add_profile("dave", "abcdefghij") is None
+    assert accounts.add_profile("dave", "abcdefghi")
+    assert "dave" not in storage.users()
+    assert accounts.add_profile("dave", "abcdefghij") is None
 
 
 def test_the_welcome_window_shows_once_and_only_with_its_setting(profiles, client):
-    dashboard.change_settings(profiles / "folder-bob", {"welcome": True})
+    storage.change_settings(profiles / "folder-bob", {"welcome": True})
     ann, bob = client(), client()
     assert ann.login("ann") and bob.login("bob")
     answers = [

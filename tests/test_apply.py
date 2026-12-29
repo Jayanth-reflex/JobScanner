@@ -4,8 +4,7 @@ import json
 
 import pytest
 
-import apply
-import dashboard
+from jobscanner import apply, applying, jobs
 
 
 @pytest.mark.parametrize("page", ["plain", "continue", "steps", "last-step", "pages"])
@@ -36,7 +35,7 @@ def test_test_mode_turned_on_while_the_job_waits(applicant, site):
     applicant.test_mode(False)
     assert applicant.queue(link) == ""
     applicant.test_mode(True)
-    dashboard.apply_queue(applicant.folder)
+    applying.apply_queue(applicant.folder)
     assert applicant.result(link)["status"] == "Tested"
     assert (site.clicks, site.sent) == (0, [])
 
@@ -50,7 +49,7 @@ def test_a_job_that_was_applied_to_is_not_applied_to_again(applicant, site):
     applicant.start(link)
     applicant.select(again)  # the same job, found again with another link
     applicant.queue(again)
-    dashboard.apply_queue(applicant.folder)
+    applying.apply_queue(applicant.folder)
     assert len(site.sent) == 1
 
 
@@ -61,13 +60,13 @@ def test_a_job_marked_applied_by_hand_is_not_applied_to(applicant, site):
     applicant.client.post("/mark", {"link": link, "state": "Applied"})
     applicant.client.post("/select", {"link": link, "on": True})
     applicant.queue(link)
-    dashboard.apply_queue(applicant.folder)
+    applying.apply_queue(applicant.folder)
     assert (site.opened, site.sent) == ([], [])
 
 
 def while_filling(monkeypatch, action):
     """Runs the action once, when the tool opens the form."""
-    real, waiting = dashboard.apply, [action]
+    real, waiting = applying.apply, [action]
 
     def wrapped(browser, job, person, answers, resume, test, note, *rest):
         def noted(text):
@@ -77,7 +76,7 @@ def while_filling(monkeypatch, action):
 
         return real(browser, job, person, answers, resume, test, noted, *rest)
 
-    monkeypatch.setattr(dashboard, "apply", wrapped)
+    monkeypatch.setattr(applying, "apply", wrapped)
 
 
 # The button that sends the form is called "Submit application" on one page and "Continue" on the other.
@@ -86,7 +85,7 @@ def test_a_job_marked_applied_while_the_form_is_filled_is_not_sent(applicant, si
     link = site.link(page)
     applicant.select(link)
     applicant.test_mode(False)
-    while_filling(monkeypatch, lambda: dashboard.mark(applicant.folder, link, "Applied"))
+    while_filling(monkeypatch, lambda: jobs.mark(applicant.folder, link, "Applied"))
     applicant.start(link)
     assert (site.clicks, site.sent) == (0, [])
 
@@ -115,7 +114,7 @@ def test_a_job_is_not_applied_to_again_after_a_crash_on_continue(applicant, site
         applicant.start(link)
     assert applicant.result(link)["status"] == "Unconfirmed"
     applicant.queue(link)
-    dashboard.apply_queue(applicant.folder)
+    applying.apply_queue(applicant.folder)
     assert len(site.sent) == 1
 
 
@@ -162,6 +161,6 @@ def test_an_answered_question_lets_the_job_go_on(applicant, site):
     assert [q["question"] for q in waiting["questions"]] == ["Why do you want this job?"]
     answer = {"job": waiting["id"], "answers": [{"answer": "Because of the team.", "all": False}]}
     assert json.loads(applicant.client.post("/apply-answer", answer).body) == {"error": ""}
-    dashboard.apply_queue(applicant.folder)
+    applying.apply_queue(applicant.folder)
     assert applicant.result(link)["status"] == "Applied"
     assert len(site.sent) == 1 and "Because of the team." in site.sent[0]
