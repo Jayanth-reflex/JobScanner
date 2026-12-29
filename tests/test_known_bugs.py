@@ -3,11 +3,11 @@ import json
 import re
 
 import pytest
+from conftest import PROJECT
 from playwright.sync_api import Error as PlaywrightError
 
 import dashboard
 import scanner
-from conftest import PROJECT
 from scanner import requirements
 
 

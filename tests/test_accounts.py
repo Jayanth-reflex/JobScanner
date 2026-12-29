@@ -3,9 +3,9 @@ import json
 import re
 
 import pytest
+from conftest import PASSWORDS, PROJECT
 
 import dashboard
-from conftest import PASSWORDS, PROJECT
 
 # Every address of the dashboard. test_every_address_is_in_these_lists fails when a new one is missing here.
 READ = ["/data", "/resume", "/made.docx", "/made.pdf", "/live", "/apply-file", "/own-resume"]
