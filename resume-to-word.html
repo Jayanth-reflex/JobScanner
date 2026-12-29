@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Blocks every network request, so resume text cannot leave this computer. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Resume text to Word</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; color: #1c2430; background: #e6e9ee; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #cdd3dc; }
+  h1 { font-size: 18px; margin: 0; flex: 1; white-space: nowrap; }
+  header button { flex: none; }
+  #message { text-align: right; line-height: 1.25; }
+  button { font: inherit; font-weight: 600; padding: 9px 18px; border: 0; border-radius: 5px; background: #1f3a5f; color: #fff; cursor: pointer; }
+  button:hover { background: #2b4f80; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid #6b9be0; outline-offset: 1px; }
+  button:disabled { background: #69717d; cursor: default; }
+  .plain { background: none; color: #1f3a5f; border: 1px solid #9aa4b2; padding: 8px 14px; }
+  .plain:hover { background: #eef1f5; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .input { display: flex; flex-direction: column; min-height: 0; padding: 16px 20px; background: #f6f7f9; border-right: 1px solid #cdd3dc; }
+  label { font-weight: 600; margin-bottom: 6px; }
+  textarea { flex: 1; min-height: 240px; resize: none; padding: 12px; border: 1px solid #9aa4b2; border-radius: 5px; font: 14px/1.5 Consolas, monospace; color: inherit; background: #fff; }
+  textarea::placeholder { color: #69717d; }
+  #paste { margin-top: 10px; }
+  .input p { margin: 10px 0 0; font-size: 13px; color: #465061; }
+  .output { overflow: auto; padding: 24px; }
+  .page { width: 816px; min-height: 1056px; margin: 0 auto; background: #fff; box-shadow: 0 1px 5px #0003; overflow-wrap: anywhere; }
+  .page > * { white-space: pre-wrap; font-kerning: none; font-variant-ligatures: none; text-rendering: geometricPrecision; }   /* letters spaced as in Word */
+  .page .entry { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .page .date { white-space: nowrap; }
+  .page .strong, .page .label { font-weight: 700; }
+  .page .bullet { display: list-item; list-style: disc; margin-left: 24px; }
+  .page .empty { color: #5d6775; text-align: center; padding-top: 120px; }
+  #menu { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; }
+  #templates { overflow: auto; padding: 16px; background: #f6f7f9; border-left: 1px solid #cdd3dc; }
+  #templates h2 { margin: 0 0 4px; font-size: 16px; }
+  #templates p { margin: 0 0 14px; font-size: 13px; color: #465061; }
+  #choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 6px; }
+  .choice { display: flex; flex-direction: column; padding: 6px; background: none; color: #1c2430; text-align: left; font-size: 13px; }
+  .choice:hover { background: #e2e7ee; }
+  .choice[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 2px #1f3a5f; }
+  .choice small { display: block; font-weight: 400; font-size: 12px; line-height: 1.3; color: #465061; }
+  .thumb { flex: none; height: 168px; margin-bottom: 6px; overflow: hidden; background: #fff; border: 1px solid #cdd3dc; }
+  .thumb .page { zoom: .16; box-shadow: none; }
+  main.choosing { grid-template-columns: minmax(0, 2fr) minmax(0, 4fr) 324px; }
+  @media (max-width: 800px) { body { height: auto; } main { display: block; } .input { height: 60vh; } }
+  @page { size: letter; margin: 0; }
+  @media print {
+    body, main, main.choosing { display: block; height: auto; background: none; }
+    header, .input, #templates { display: none; }
+    .output { overflow: visible; padding: 0; }
+    .page { zoom: 1 !important; min-height: 0; box-shadow: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; print-color-adjust: exact; }
+    .page .heading, .page .entry, .page .role { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Resume text to Word</h1>
+  <span id="message" role="status"></span>
+  <button id="folder" class="plain" hidden>Change folder</button>
+  <button id="save" disabled>Save as Word</button>
+  <button id="pdf" disabled>Save as PDF</button>
+  <button id="menu" class="plain" aria-label="Resume templates" title="Resume templates" aria-expanded="false" aria-controls="templates"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+</header>
+<main>
+  <section class="input">
+    <label for="text">Your resume text</label>
+    <textarea id="text" spellcheck="false" placeholder="Asha Rao
+Software Engineer
+asha@example.com | +91 98765 43210
+AWS Certified • B.Tech in Computer Science
+
+Summary
+Backend engineer with five years of experience.
+
+Experience
+Senior Engineer, Acme Ltd | Jan 2021 - Present
+- Cut page load time by 40%
+
+Education
+B.Tech, Computer Science | 2014 - 2018
+
+Skills
+Languages: Python, Java"></textarea>
+    <button id="paste">Paste</button>
+    <p>Put your name first and start bullets with a dash. If a section title is not picked up, put # in front of it. For the bold line above the header rule, add a line under your contact details with • between the items.</p>
+  </section>
+  <section class="output" aria-label="Preview"><div id="page"></div></section>
+  <aside id="templates" aria-labelledby="templates-title" hidden>
+    <h2 id="templates-title">Resume templates</h2>
+    <p>Pick one to change the look. Your text stays the same.</p>
+    <div id="choices"></div>
+  </aside>
+</main>
+<script>
+// ---------- Text to blocks ----------
+const SECTIONS = new Set(`summary|professional summary|career summary|executive summary|profile|professional profile|about|about me|objective|career objective|
+experience|work experience|professional experience|relevant experience|employment|employment history|work history|internship|internships|internship experience|
+education|academic background|academic qualifications|educational qualifications|qualifications|education and training|coursework|relevant coursework|
+skills|technical skills|key skills|core skills|soft skills|skills and tools|skills and interests|core competencies|competencies|areas of expertise|expertise|tools|technologies|tech stack|
+projects|personal projects|academic projects|key projects|selected projects|certifications|certificates|licenses and certifications|certifications and training|courses|training|
+achievements|key achievements|accomplishments|awards|honors|honours|awards and honors|awards and achievements|honors and awards|
+publications|patents|research|research experience|languages|interests|hobbies|hobbies and interests|volunteering|volunteer experience|volunteer work|
+leadership|leadership experience|activities|extracurricular activities|extra-curricular activities|positions of responsibility|references|declaration|personal details|personal information|additional information`
+  .replace(/\n/g, "").split("|"));
+const SECTION_WORD = /\b(summary|profile|objective|experience|employment|internships?|education|qualifications?|skills|competencies|projects?|certifications?|courses|training|achievements|awards|honou?rs|publications|patents|research|languages|interests|hobbies|volunteer\w*|leadership|activities|contributions|references|declaration|details)\b/i;
+const INLINE_SECTION = /^(summary|professional summary|objective|career objective|skills|technical skills|education|experience)\s*:\s+(.+)$/i;
+const BULLET = /^(?:[-*•●▪■◦‣∙·–—➢➤✓\uf0b7\uf0a7]\s*(?=\S)|o\t\s*)/;
+const CONTACT = /@|https?:|www\.|linkedin|github|\+?\d[\d\s().-]{7,}\d/i;
+
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)";
+const DATE = `(?:${MONTH}\\.?,?\\s*(?:'\\d{2}|(?:19|20)\\d{2})|\\d{1,2}[/.](?:19|20)\\d{2}|(?:19|20)\\d{2})`;
+const RANGE = `(?:${DATE}|${MONTH}\\.?)\\s*(?:-|–|—|to|until)\\s*(?:${DATE}|present|current|now|today|ongoing|till date|(?:19|20)?\\d{2})`;
+const ONLY_DATE = new RegExp(`^\\(?((?:expected\\s+)?(?:${RANGE}|${DATE}))\\)?$`, "i");
+const ENDS_RANGE = new RegExp(`^(.*?\\S)(?:\\s*[|,;•·(–—-]\\s*|\\s+)(${RANGE})\\)?$`, "i");
+const ENDS_DATE = new RegExp(`^(.*?\\S)(?:\\s*[|,;•·(]\\s*|\\s+[–—-]\\s+|\\t\\s*|\\s{2,})((?:expected\\s+)?${DATE})\\)?$`, "i");
+
+// Header lines may be labelled, such as "Name: Asha Rao" or "Email: asha@example.com".
+const NAME_LABEL = /^(?:full\s+|candidate\s+)?name\s*:\s*(?=\S)/i;
+const TITLE_LABEL = /^(?:job\s+|current\s+)?(?:title|role|position|designation)\s*:\s*(?=\S)/i;
+const CONTACT_LABEL = /^(?:contact(?:\s+(?:no|number|details))?|phone(?:\s+(?:no|number))?|mobile(?:\s+(?:no|number))?|cell|tel|e-?mail(?:\s+(?:id|address))?|location|address|linkedin|github|portfolio|website)\.?\s*:\s*(?=\S)/i;
+
+// Puts a labelled name first and a labelled job title second, wherever they are in the header.
+function orderHeader(lines) {
+  const clean = lines.map(l => l.replace(/\*\*/g, ""));
+  let end = clean.findIndex(l => headingText(l));
+  if (end < 0) end = lines.length;
+  const header = clean.slice(0, end);
+  const name = header.find(l => NAME_LABEL.test(l));
+  const title = header.find(l => TITLE_LABEL.test(l));
+  if (!name) return lines;
+  const rest = header.filter(l => l && l !== name && l !== title)
+    .map(l => l.split(/\s*\|\s*/).map(part => part.replace(CONTACT_LABEL, "")).join(" | "));
+  return [name.replace(NAME_LABEL, ""), ...(title ? [title.replace(TITLE_LABEL, "")] : []), ...rest, "", ...lines.slice(end)];
+}
+
+function headingText(line) {
+  if (/^#+\s*\S/.test(line)) return line.replace(/^#+\s*/, "").replace(/\s*:$/, "");
+  const bare = line.replace(/\s*:$/, "");
+  if (SECTIONS.has(bare.toLowerCase().replace(/\s*&\s*/g, " and ").replace(/\s+/g, " "))) return bare;
+  const marked = bare !== line || (bare === bare.toUpperCase() && bare !== bare.toLowerCase());
+  return marked && bare.split(/\s+/).length <= 5 && !/[\d,|]/.test(bare) && SECTION_WORD.test(bare) ? bare : null;
+}
+
+function parse(text) {
+  const lines = orderHeader(text
+    .replace(/\r\n?|[\v\f\u2028\u2029]/g, "\n")
+    .replace(/[\u0000-\u0008\u000e-\u001f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\ufffe\uffff]|[\u{e0000}-\u{e007f}]/gu, "")   // hidden characters
+    .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ")
+    .replace(/^[ \t]*([•●▪■◦‣∙·])[ \t]*\n\s*(?=\S)/gm, "$1 ")   // bullet mark alone on its line
+    .split("\n").map(l => l.trim()));
+
+  const blocks = [];
+  let name = "", inHeader = true, contact = null;
+  let group = [];        // plain lines since the last blank line, heading or bullet
+  let previous = null;   // block on the line directly above, null after a blank line
+  const add = (type, text, date = "") => {
+    const block = { type, text, date, joined: previous !== null };   // joined: no blank line above
+    blocks.push(block);
+    return previous = block;
+  };
+
+  for (const raw of lines) {
+    const bold = /^\*\*[^*]+\*\*$/.test(raw);   // whole line in Markdown bold
+    const line = raw.replace(/\*\*/g, "").replace(/(^|\s)(\*|__)(\S[^*]*?\S)\2(?=\s|$)/g, "$1$3").trim();
+    if (!line) { group = []; previous = null; continue; }
+    if (/^[-_=*─—]{3,}$/.test(line)) continue;   // divider line
+    if (!blocks.length && /^(resume|résumé|cv|curriculum vitae)$/i.test(line)) continue;
+
+    // The first line is the name, even when written as "# Asha Rao".
+    const first = !blocks.length;
+    const plain = line.replace(/^#+\s*/, "");
+    const heading = first ? headingText(plain) : headingText(line);
+    if (heading) { add("heading", heading); inHeader = false; group = []; previous = null; continue; }
+    if (first) { name = plain; add("name", name); continue; }
+
+    const inline = line.match(INLINE_SECTION);
+    if (inline && inHeader) {
+      add("heading", inline[1]);
+      group = [add("text", inline[2])];
+      inHeader = false;
+      continue;
+    }
+
+    if (inHeader && !BULLET.test(line)) {
+      if (line.length > 120 && !CONTACT.test(line)) add("text", line);
+      else if (contact && line.includes("•") && !CONTACT.test(line)) add("tagline", line);
+      else if (contact) contact.text += " | " + line;
+      else if (CONTACT.test(line) || blocks.length > 1) contact = add("contact", line);
+      else add("subtitle", line);
+      continue;
+    }
+
+    if (BULLET.test(line)) {
+      // A lone line right above a bullet list is that list's title.
+      if (group.length === 1 && group[0].type === "text" && group[0].text.length <= 100 && !/[.:]$/.test(group[0].text)) group[0].type = "entry";
+      add("bullet", line.replace(BULLET, ""));
+      group = [];
+      continue;
+    }
+
+    // A line starting in lower case continues the line above it.
+    if (previous && ["text", "bullet"].includes(previous.type) && /^[a-z]/.test(line) && /\s/.test(line)) {
+      previous.text += " " + line;
+      continue;
+    }
+
+    const onlyDate = line.match(ONLY_DATE);
+    if (onlyDate) {
+      if (group.length && !group[0].date && group.every(b => b.text.length <= 100)) {
+        group[0].type = "entry";
+        group[0].date = onlyDate[1];
+      } else group.push(add("entry", "", onlyDate[1]));
+      continue;
+    }
+    if (previous && previous.type === "entry" && !previous.text) { previous.text = line; continue; }
+
+    // "Jan 2020 - Present | Pune": the date can be any part of the line.
+    const parts = line.split(/\s*\|\s*/);
+    const dateAt = parts.findIndex(part => ONLY_DATE.test(part));
+    const dated = dateAt >= 0
+      ? [line, parts.filter((_, i) => i !== dateAt).join(" | "), parts[dateAt].match(ONLY_DATE)[1]]
+      : line.match(ENDS_RANGE) || line.match(ENDS_DATE);
+    if (dated && previous && previous.bold && !previous.date) {
+      // "**Degree**" then "University | 2024": the date belongs beside the title.
+      previous.date = dated[2];
+      group.push(add("text", dated[1].replace(/[\s|,;(–—-]+$/, "")));
+    } else if (dated && dated[1].length <= 100) group.push(add("entry", dated[1].replace(/[\s|,;(–—-]+$/, ""), dated[2]));
+    else {
+      group.push(add(bold && line.length <= 100 ? "entry" : "text", line));
+      previous.bold = bold;
+    }
+  }
+  return { name, blocks: arrange(blocks) };
+}
+
+// ---------- Template layout ----------
+const ROLE = /\b(engineer|developer|analyst|manager|consultant|architect|administrator|admin|specialist|intern|trainee|associate|assistant|officer|executive|director|head|lead|leader|designer|scientist|tester|programmer|coordinator|supervisor|technician|representative|accountant|auditor|teacher|professor|lecturer|tutor|nurse|writer|editor|president|founder|co-founder|ceo|cto|volunteer|researcher|advisor|recruiter|owner|member|freelancer)\b/i;
+const DEGREE = /\b(bachelors?|masters?|doctor|doctorate|associate|diploma|high school|intermediate|[bm]\.?\s?tech|[bm]\.?\s?(?:e|s|a|sc|com|ca|ba|phil)|ph\.?\s?d|ssc|hsc|class (?:x|xii|10|12))\b/i;
+
+const isLine = b => b && (b.type === "text" || b.type === "entry") && b.text.length <= 100 && !/[.:]$/.test(b.text) && !labelParts(b.text)[0];
+
+// Splits "Analyst | Acme" or "Acme, Analyst" so that the part matching the pattern comes first.
+function splitBy(text, pattern) {
+  const m = text.match(/^(.+?)\s+\|\s+(.+)$/) || text.match(/^(.+?)\s+[–—-]\s+(.+)$/) || text.match(/^(.+?),\s+(.+)$/);
+  if (!m) return null;
+  return pattern.test(m[1]) ? [m[1], m[2]] : pattern.test(m[2]) ? [m[2], m[1]] : null;
+}
+
+const EXPERIENCE = /experience|employment|work|internship|volunteer|leadership|career history/i;
+const COMPANY = /\b(inc|ltd|limited|llc|llp|corp|corporation|company|co|pvt|gmbh|plc|bank|solutions|technologies|systems|services|group|university|college|institute|hospital|labs|software|industries|enterprises|consulting|partners)\b/i;
+
+const LOCATION = /^(?:remote|hybrid|on-?site)\b|(?:^|,\s*)(?:[A-Z]{2}|india|usa?|u\.s\.a?\.?|united states|uk|united kingdom|canada|australia|germany|ireland|singapore|uae|remote)$/i;
+
+// Finds the company, role and location in the lines above a job's bullets.
+function readJob(lines) {
+  // "Analyst, Acme | Pune" could be read two ways, so it stays as typed.
+  if (lines.length === 1 && /^[^|]*,[^|]*\|/.test(lines[0]) && ROLE.test(lines[0].split("|")[0])) return { company: lines[0], role: "" };
+  let parts = lines.flatMap(l => l.split(/\s+\|\s+/)).flatMap((part, i, all) => {
+    const m = part.match(/^(.+?)\s+[–—-]\s+(.+)$/);
+    if (!m) return [part];
+    // "Engineer II – Incident Response" is one title when the company is given separately.
+    const others = all.filter((_, j) => j !== i);
+    const oneTitle = !COMPANY.test(part) && (others.some(o => COMPANY.test(o)) || (ROLE.test(m[1]) && others.some(o => !LOCATION.test(o))));
+    return oneTitle ? [part] : [m[1], m[2]];
+  });
+  if (parts.length === 1) parts = splitBy(parts[0], ROLE)?.reverse() || parts;
+  if (parts.length === 1) return ROLE.test(parts[0]) ? { company: "", role: parts[0] } : { company: parts[0], role: "" };
+  // Without a known job word, the role is the part next to the company, and the company comes first.
+  let roleAt = parts.findIndex(p => ROLE.test(p) && !COMPANY.test(p));
+  if (roleAt < 0) roleAt = parts.findIndex(p => ROLE.test(p));
+  if (roleAt < 0) roleAt = COMPANY.test(parts[1]) && !COMPANY.test(parts[0]) ? 0 : 1;
+  const others = parts.filter((_, i) => i !== roleAt);
+  const company = others.find(p => COMPANY.test(p)) || others.find(p => !LOCATION.test(p)) || others[0];
+  return { company, role: [parts[roleAt], ...others.filter(p => p !== company)].join(" | ") };
+}
+
+// Collects the lines that make up one job title, such as "Acme – Analyst" and "Pune | Jan 2020 – Present".
+function jobLines(blocks, start) {
+  const group = [];
+  let date = "";
+  let i = start;
+  for (; i < blocks.length && group.length < 4; i++) {
+    const b = blocks[i];
+    if (!isLine(b) || (b.date && date)) break;
+    if (group.length) {
+      const dateNext = b.date && !date;
+      const roleNext = date && ROLE.test(b.text) && !group.some(g => ROLE.test(g.text));
+      if (b.joined ? b.text.length > 60 : !dateNext && !roleNext) break;
+    }
+    group.push(b);
+    date = date || b.date;
+  }
+  const isJob = date || group.some(b => b.type === "entry") || (group.length > 1 && blocks[i]?.type === "bullet");
+  return isJob ? { date, lines: group.map(b => b.text).filter(Boolean), count: group.length } : null;
+}
+
+// Jobs become company and date with the role below. Degrees become one line with school and year.
+function arrange(blocks) {
+  const out = [];
+  let section = "";
+  const addEntry = (text, date) => {
+    const above = out[out.length - 1];
+    out.push({ type: "entry", text, date, spaced: above && above.type !== "heading" });
+  };
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    const below = isLine(blocks[i + 1]) ? blocks[i + 1] : null;
+    const next = below && (below.joined || (below.date && !b.date)) ? below : null;
+    if (b.type === "heading") section = b.text;
+
+    if (EXPERIENCE.test(section) && isLine(b)) {
+      const job = jobLines(blocks, i);
+      if (job) {
+        const { company, role } = readJob(job.lines.length ? job.lines : [""]);
+        addEntry(company || role, job.date);
+        if (company && role) out.push({ type: "role", text: role });
+        i += job.count - 1;
+        continue;
+      }
+    }
+
+    if (/education|academic|qualification/i.test(section) && isLine(b)) {
+      const isDegree = DEGREE.test(b.text);
+      if (next && isDegree !== DEGREE.test(next.text) && !(b.date && next.date)) {
+        const [degree, school] = isDegree ? [b, next] : [next, b];
+        out.push({ type: "degree", text: degree.text, detail: [school.text, b.date || next.date].filter(Boolean).join(" | ") });
+        i++;
+        continue;
+      }
+      if (isDegree || b.type === "entry") {
+        const [degree, school] = splitBy(b.text, DEGREE) || [b.text, ""];
+        out.push({ type: "degree", text: degree, detail: [school, b.date].filter(Boolean).join(" | ") });
+        continue;
+      }
+    }
+
+    if (b.type === "entry") addEntry(b.text, b.date);
+    else if (b.type === "contact") out.push({ ...b, text: b.text.replace(/\s*\|\s*/g, "   |   ") });
+    else if (b.type === "tagline") out.push({ ...b, text: b.text.replace(/\s*•\s*/g, "   •   ") });
+    else if (b.type === "text" && b.text.split(" | ").length > 3) out.push({ ...b, type: "list", text: b.text.split(/\s+\|\s+/).map(item => item.replace(/ /g, "\u00a0")).join("  •  ") });   // items do not break across lines
+    else out.push(b);
+  }
+  // The thick rule closes the header.
+  const header = out.filter(b => ["name", "subtitle", "contact", "tagline"].includes(b.type));
+  if (header.length) header[header.length - 1].rule = true;
+  return out;
+}
+
+// The pieces of a line that are formatted differently, as [text, format].
+function pieces(b) {
+  if (b.type === "entry") return [[b.text, ""], [b.date, "date"]];
+  if (b.type === "degree") return [[b.text, "strong"], [b.detail && "   |   " + b.detail, "detail"]];
+  if (b.type === "text" || b.type === "bullet") {
+    const [label, rest] = labelParts(b.text);
+    return [[label, "label"], [rest, ""]];
+  }
+  return [[b.text, ""]];
+}
+
+// Splits "Languages: Python, Java" into a bold label and the rest.
+function labelParts(text) {
+  const m = text.match(/^([^:.]{2,35}:)(\s.+)$/);
+  return m ? [m[1], m[2]] : ["", text];
+}
+
+// ---------- Templates ----------
+// Every template is one column of plain text with standard fonts, so hiring software can read it.
+// Text sizes and border padding are in points, distances in twips (1/20 point), and border widths in 1/8 point.
+const LINE_HEIGHT = { "Calibri": 1.22, "Cambria": 1.17, "Georgia": 1.14, "Arial": 1.15, "Times New Roman": 1.15 };   // height of one line in each font
+const FALLBACK = { "Calibri": "Carlito, sans-serif", "Cambria": "Caladea, serif", "Georgia": "serif", "Arial": "sans-serif", "Times New Roman": "serif" };
+const line = (width, color = "000000", space = 3, kind = "single") => ({ width, color, space, kind });
+
+const PLAIN = {
+  font: "Calibri", size: 11, leading: 1.05, margins: [864, 1080], align: "left",
+  ink: "111111", muted: "444444", accent: "000000",
+  name: { size: 26, bold: true }, subtitle: { size: 13, bold: true, after: 40 }, headerRule: null,
+  heading: { size: 12.5, bold: true, caps: true, before: 220, after: 100 }, gap: 120, bulletGap: 0
+};
+const TEMPLATES = [
+  { id: "navy", title: "Navy", note: "Your original design", ink: "1C1C1C", muted: "555F6B", accent: "0F2E53",
+    subtitle: { size: 13.5, bold: true, color: "1F5FA8", after: 40 }, headerRule: line(18, "0F2E53"),
+    heading: { ...PLAIN.heading, bottom: line(6, "B8C7DA") } },
+  { id: "classic", title: "Classic", note: "Centered, traditional", font: "Times New Roman", align: "center",
+    name: { size: 24, bold: true, caps: true, letter: 20 }, subtitle: { size: 12, italic: true, after: 20 },
+    heading: { size: 12, bold: true, caps: true, before: 200, after: 80, bottom: line(8, "000000", 1) } },
+  { id: "modern", title: "Modern", note: "Clean lines, easy to scan", font: "Arial", size: 10, leading: 1.12,
+    name: { size: 25, bold: true }, subtitle: { size: 12, color: "444444", after: 40 }, headerRule: line(12, "000000", 5),
+    heading: { size: 11.5, bold: true, before: 240, after: 100, bottom: line(4, "999999", 3) } },
+  { id: "minimal", title: "Minimal", note: "No lines, lots of space", size: 10.5, leading: 1.1, margins: [1000, 1240],
+    name: { size: 27, after: 20 }, subtitle: { size: 12.5, color: "555555", after: 60 },
+    heading: { size: 10.5, bold: true, caps: true, letter: 40, color: "444444", before: 300, after: 100 }, bulletGap: 20 },
+  { id: "executive", title: "Executive", note: "For senior roles", font: "Georgia", size: 10.5, leading: 1.1, align: "center", margins: [936, 1200],
+    name: { size: 25, letter: 30 }, subtitle: { size: 12, italic: true, after: 40 }, headerRule: line(6, "000000", 6, "double"),
+    heading: { size: 12, bold: true, smallCaps: true, letter: 16, before: 240, after: 100, bottom: line(4, "777777", 2) } },
+  { id: "elegant", title: "Elegant", note: "Centered headings, thin rules", font: "Cambria", size: 10.5, leading: 1.08, align: "center",
+    name: { size: 26, caps: true, letter: 80, after: 20 }, subtitle: { size: 11.5, italic: true, after: 40 },
+    heading: { size: 11, bold: true, caps: true, letter: 40, align: "center", before: 240, after: 120, top: line(4, "777777", 3), bottom: line(4, "777777", 3) } },
+  { id: "bold", title: "Bold", note: "Black section bars", font: "Arial", size: 10, leading: 1.1,
+    name: { size: 29, bold: true, caps: true }, subtitle: { size: 12.5, bold: true, color: "444444", after: 40 },
+    heading: { size: 11, bold: true, caps: true, letter: 12, color: "FFFFFF", shade: "000000", before: 260, after: 120,
+      top: line(8, "000000", 1), left: line(8, "000000", 4), bottom: line(8, "000000", 1), right: line(8, "000000", 4) } },
+  { id: "compact", title: "Compact", note: "Fits long resumes on fewer pages", size: 10, leading: 1, margins: [648, 864],
+    name: { size: 20, bold: true }, subtitle: { size: 11, bold: true, after: 0 }, headerRule: line(8, "000000", 2),
+    heading: { size: 11, bold: true, caps: true, before: 120, after: 50, bottom: line(4, "000000", 1) }, gap: 60 },
+  { id: "corporate", title: "Corporate", note: "Light grey section bands", font: "Cambria", size: 10.5,
+    name: { size: 25, bold: true }, subtitle: { size: 12.5, color: "444444", after: 40 }, headerRule: line(6, "000000", 5),
+    heading: { size: 11.5, bold: true, shade: "E7E7E7", before: 240, after: 100,
+      top: line(8, "E7E7E7", 1), left: line(8, "E7E7E7", 4), bottom: line(8, "E7E7E7", 1), right: line(8, "E7E7E7", 4) } },
+  { id: "contemporary", title: "Contemporary", note: "Strong bar beside headings", size: 11,
+    name: { size: 30, bold: true }, subtitle: { size: 13.5, color: "444444", after: 40 },
+    heading: { size: 13, bold: true, before: 260, after: 90, left: line(36, "000000", 6) } },
+  { id: "professional", title: "Professional", note: "Framed header, serif headings", font: "Calibri", headFont: "Cambria", align: "center",
+    name: { size: 25, bold: true, top: line(24, "000000", 8) }, subtitle: { size: 12.5, italic: true, after: 40 }, headerRule: line(8, "000000", 5),
+    heading: { size: 13, bold: true, before: 220, after: 90, bottom: line(8, "000000", 2) } }
+].map(t => ({ ...PLAIN, ...t }));
+
+// The look of every kind of line in a template. The preview and the Word file are both made from this.
+function looks(t) {
+  const headFont = t.headFont || t.font, small = t.size - 0.5;
+  return {
+    name: { color: t.accent, font: headFont, align: t.align, ...t.name },
+    subtitle: { color: t.accent, font: headFont, align: t.align, ...t.subtitle },
+    contact: { size: small, color: t.muted, align: t.align, after: 80 },
+    tagline: { size: small, bold: true, color: t.accent, align: t.align },
+    heading: { color: t.accent, font: headFont, keep: true, ...t.heading },
+    entry: { size: t.size + 1, bold: true, keep: true },
+    role: { italic: true, color: t.muted, keep: true },
+    degree: { after: 60 },
+    list: { size: small },
+    bullet: { after: t.bulletGap },
+    text: {}
+  };
+}
+
+// ---------- Preview ----------
+const px = twips => (twips / 15).toFixed(2) + "px";
+const pt = points => (points * 4 / 3).toFixed(2) + "px";
+const fontCss = font => `"${font}", ${FALLBACK[font]}`;
+
+function templateCss(t) {
+  const page = `.page.${t.id}`;
+  const border = (side, b) => b ? `border-${side}: ${Math.max(1, b.width / 6 * (b.kind === "double" ? 3 : 1)).toFixed(1)}px ${b.kind === "double" ? "double" : "solid"} #${b.color}; padding-${side}: ${pt(b.space)};` : "";
+  const outside = b => b ? `calc(-${pt(b.space)} - ${(b.width / 6).toFixed(1)}px)` : "0";   // Word draws side borders in the margin
+  const rules = Object.entries(looks(t)).map(([type, l]) => `${page} .${type} { ${[
+    l.size && `font-size: ${pt(l.size)};`, l.font && `font-family: ${fontCss(l.font)};`, l.font && `line-height: ${(LINE_HEIGHT[l.font] * t.leading).toFixed(3)};`,
+    l.bold && "font-weight: 700;", l.italic && "font-style: italic;", l.caps && "text-transform: uppercase;", l.smallCaps && "font-variant: small-caps;",
+    l.color && `color: #${l.color};`, l.letter && `letter-spacing: ${px(l.letter)};`, l.align && `text-align: ${l.align};`, l.shade && `background: #${l.shade};`,
+    l.before && `margin-top: ${px(l.before)};`, l.after && `margin-bottom: ${px(l.after)};`,
+    l.left && `margin-left: ${outside(l.left)};`, l.right && `margin-right: ${outside(l.right)};`,
+    ...["top", "left", "bottom", "right"].map(side => border(side, l[side]))
+  ].filter(Boolean).join(" ")} }`);
+  return [
+    `${page} { padding: ${t.margins.map(px).join(" ")}; font: ${pt(t.size)}/${(LINE_HEIGHT[t.font] * t.leading).toFixed(3)} ${fontCss(t.font)}; color: #${t.ink}; }`,
+    ...rules,
+    `${page} .rule { ${border("bottom", t.headerRule)} }`,
+    `${page} .spaced { margin-top: ${px(t.gap)}; }`,
+    `${page} .date { font-size: ${pt(t.size)}; color: #${t.muted}; }`,
+    `${page} .detail { color: #${t.muted}; }`,
+    `${page} .label { color: #${t.accent}; }`
+  ].join("\n");
+}
+
+function render(blocks, page, t) {
+  page.className = "page " + t.id;
+  page.replaceChildren();
+  if (!blocks.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = "Paste your resume text to see how the Word document will look.";
+    page.append(p);
+  }
+  for (const b of blocks) {
+    const el = document.createElement("div");
+    el.className = b.type + (b.rule ? " rule" : "") + (b.spaced ? " spaced" : "");
+    for (const [text, format] of pieces(b)) {
+      const span = document.createElement("span");
+      span.className = format;
+      span.textContent = text;
+      el.append(span);
+    }
+    page.append(el);
+  }
+}
+
+// ---------- Word file ----------
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+const STYLE_ID = { name: "Title", subtitle: "Subtitle", contact: "Contact", tagline: "Tagline", heading: "Heading1", entry: "Company", role: "Role", degree: "Degree", list: "Competencies", bullet: "ListBullet", text: "Normal" };
+const WORD_NAME = { name: "Title", subtitle: "Subtitle", contact: "Contact", tagline: "Tagline", heading: "heading 1", entry: "Company", role: "Role", degree: "Degree", list: "Competencies", bullet: "List Bullet" };
+
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const run = (text, props = "") => text
+  ? `<w:r>${props && `<w:rPr>${props}</w:rPr>`}${text.split("\t").map(t => `<w:t xml:space="preserve">${esc(t)}</w:t>`).join("<w:tab/>")}</w:r>` : "";
+
+const wordColor = color => `<w:color w:val="${color}"/>`;
+const wordSize = size => `<w:sz w:val="${size * 2}"/><w:szCs w:val="${size * 2}"/>`;
+const wordFont = font => `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/>`;
+const wordBorders = l => {
+  const sides = ["top", "left", "bottom", "right"].filter(side => l[side]);
+  return sides.length ? `<w:pBdr>${sides.map(side => `<w:${side} w:val="${l[side].kind}" w:sz="${l[side].width}" w:space="${l[side].space}" w:color="${l[side].color}"/>`).join("")}</w:pBdr>` : "";
+};
+
+function paragraph(b, t) {
+  const formats = {
+    "": "",
+    date: wordColor(t.muted) + wordSize(t.size),
+    strong: "<w:b/>",
+    detail: wordColor(t.muted),
+    label: "<w:b/>" + wordColor(t.accent)
+  };
+  const runs = pieces(b).map(([text, format]) => (format === "date" && text ? "<w:r><w:tab/></w:r>" : "") + run(text, formats[format])).join("");
+  const rule = b.rule && t.headerRule ? wordBorders({ top: b.type === "name" && t.name.top, bottom: t.headerRule }) : "";
+  const spaced = b.spaced ? `<w:spacing w:before="${t.gap}"/>` : "";
+  return `<w:p><w:pPr><w:pStyle w:val="${STYLE_ID[b.type]}"/>${rule}${spaced}</w:pPr>${runs}</w:p>`;
+}
+
+function wordStyle(type, l, tab) {
+  const spacing = l.before || l.after ? `<w:spacing${l.before ? ` w:before="${l.before}"` : ""}${l.after ? ` w:after="${l.after}"` : ""}/>` : "";
+  const pPr = [
+    l.keep && "<w:keepNext/>", type === "heading" && "<w:keepLines/>", type === "bullet" && '<w:numPr><w:numId w:val="1"/></w:numPr>',
+    wordBorders(l), l.shade && `<w:shd w:val="clear" w:color="auto" w:fill="${l.shade}"/>`,
+    type === "entry" && `<w:tabs><w:tab w:val="right" w:pos="${tab}"/></w:tabs>`,
+    spacing, l.align === "center" && '<w:jc w:val="center"/>', type === "heading" && '<w:outlineLvl w:val="0"/>'
+  ].filter(Boolean).join("");
+  const rPr = [
+    l.font && wordFont(l.font), l.bold && "<w:b/>", l.italic && "<w:i/>", l.caps && "<w:caps/>", l.smallCaps && "<w:smallCaps/>",
+    l.color && wordColor(l.color), l.letter && `<w:spacing w:val="${l.letter}"/>`, l.size && wordSize(l.size)
+  ].filter(Boolean).join("");
+  return `<w:style w:type="paragraph" w:styleId="${STYLE_ID[type]}"><w:name w:val="${WORD_NAME[type]}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr>${pPr}</w:pPr><w:rPr>${rPr}</w:rPr></w:style>`;
+}
+
+function docxFiles(blocks, t) {
+  const [top, side] = t.margins;
+  const width = 12240 - 2 * side;   // text width on US Letter, where the dates align
+  return {
+    "[Content_Types].xml": `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`,
+    "_rels/.rels": `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+    "word/_rels/document.xml.rels": `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>`,
+    "word/document.xml": `${XML}<w:document ${W}><w:body>${blocks.map(b => paragraph(b, t)).join("")}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="${top}" w:right="${side}" w:bottom="${top}" w:left="${side}" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+    "word/styles.xml": `${XML}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr>${wordFont(t.font)}${wordSize(t.size)}<w:lang w:val="en-US"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="0" w:line="${Math.round(240 * t.leading)}" w:lineRule="auto"/></w:pPr><w:rPr>${wordColor(t.ink)}</w:rPr></w:style>${Object.entries(looks(t)).filter(([type]) => type !== "text").map(([type, l]) => wordStyle(type, l, width)).join("")}</w:styles>`,
+    "word/numbering.xml": `${XML}<w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="\uf0b7"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol" w:hint="default"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`
+  };
+}
+
+function crc32(bytes) {
+  let crc = ~0;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+  }
+  return ~crc >>> 0;
+}
+
+// A .docx is a zip file. This writes one without compression.
+function zip(files) {
+  const encoder = new TextEncoder(), parts = [], directory = [];
+  let offset = 0, directorySize = 0;
+  const record = fields => {
+    const view = new DataView(new ArrayBuffer(fields.reduce((n, [size]) => n + size, 0)));
+    let at = 0;
+    for (const [size, value] of fields) {
+      size === 2 ? view.setUint16(at, value, true) : view.setUint32(at, value, true);
+      at += size;
+    }
+    return new Uint8Array(view.buffer);
+  };
+  for (const [path, content] of Object.entries(files)) {
+    const name = encoder.encode(path), data = encoder.encode(content);
+    // version, flags, method, time, date (1 Jan 1980), checksum, sizes, name length, extra length
+    const common = [[2, 20], [2, 0], [2, 0], [2, 0], [2, 33], [4, crc32(data)], [4, data.length], [4, data.length], [2, name.length], [2, 0]];
+    const local = record([[4, 0x04034b50], ...common]);
+    const central = record([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]);
+    parts.push(local, name, data);
+    directory.push(central, name);
+    offset += local.length + name.length + data.length;
+    directorySize += central.length + name.length;
+  }
+  const count = directory.length / 2;
+  const end = record([[4, 0x06054b50], [2, 0], [2, 0], [2, count], [2, count], [4, directorySize], [4, offset], [2, 0]]);
+  return new Blob([...parts, ...directory, end], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+
+// ---------- PDF file ----------
+// Lays the resume out as in the preview, then writes the same lines as real text with fonts from this computer.
+let localFonts = null;   // asked for once each time the app is opened
+
+async function loadFont(family, style) {
+  localFonts ??= await queryLocalFonts();
+  const found = localFonts.find(f => f.family === family && f.style === style);
+  return found ? readFont(await (await found.blob()).arrayBuffer(), found.postscriptName) : null;
+}
+
+function readFont(buffer, name) {
+  const view = new DataView(buffer), u16 = at => view.getUint16(at), u32 = at => view.getUint32(at);
+  const start = u32(0) === 0x74746366 ? u32(12) : 0;   // a collection such as cambria.ttc: use its first font
+  const tables = {};
+  for (let i = 0, at = start + 12; i < u16(start + 4); i++, at += 16) {
+    tables[String.fromCharCode(...new Uint8Array(buffer, at, 4))] = new Uint8Array(buffer, u32(at + 8), u32(at + 12));
+  }
+  if (!tables.glyf) return null;
+  const head = tables.head.byteOffset, hhea = tables.hhea.byteOffset, hmtx = tables.hmtx.byteOffset, loca = tables.loca.byteOffset, cmap = tables.cmap.byteOffset;
+  const count = u16(tables.maxp.byteOffset + 4), units = u16(head + 18), wide = u16(head + 50), metrics = u16(hhea + 34);
+  const maps = Array.from({ length: u16(cmap + 2) }, (_, i) => cmap + u32(cmap + 8 + i * 8));
+  const full = maps.find(at => u16(at) === 12), basic = maps.find(at => u16(at) === 4);
+
+  const glyph = code => {
+    if (full) {
+      for (let i = 0, at = full + 16; i < u32(full + 12); i++, at += 12) {
+        if (code <= u32(at + 4)) return code >= u32(at) ? u32(at + 8) + code - u32(at) : 0;
+      }
+    } else if (basic && code < 0xffff) {
+      const size = u16(basic + 6);   // twice the number of segments
+      for (let at = basic + 14; at < basic + 14 + size; at += 2) {
+        if (code > u16(at)) continue;
+        const first = u16(at + size + 2), delta = u16(at + 2 * size + 2), range = at + 3 * size + 2;
+        if (code < first) return 0;
+        const id = u16(range) ? u16(range + u16(range) + 2 * (code - first)) : code;
+        return id && (id + delta) & 0xffff;
+      }
+    }
+    return 0;
+  };
+  const scale = value => Math.round(value * 1000 / units);
+  const advance = id => +(u16(hmtx + 4 * Math.min(id, metrics - 1)) * 1000 / units).toFixed(2);
+  const offset = id => wide ? u32(loca + 4 * id) : 2 * u16(loca + 2 * id);
+  const box = [36, 38, 40, 42].map(at => scale(view.getInt16(head + at)));
+
+  // The font file with only the letters used. Other letters stay in the index but are empty.
+  const subset = ids => {
+    const used = new Set([0, ...ids]);
+    for (const id of used) {   // accented letters are built from other letters, which join the set here
+      const from = tables.glyf.byteOffset + offset(id);
+      if (offset(id) === offset(id + 1) || view.getInt16(from) >= 0) continue;
+      for (let at = from + 10, flags = 32; flags & 32;) {
+        flags = u16(at);
+        used.add(u16(at + 2));
+        at += 4 + (flags & 1 ? 4 : 2) + (flags & 8 ? 2 : flags & 64 ? 4 : flags & 128 ? 8 : 0);
+      }
+    }
+    const places = new DataView(new ArrayBuffer(4 * (count + 1))), shapes = [];
+    let size = 0;
+    for (let id = 0; id < count; id++) {
+      places.setUint32(4 * id, size);
+      if (!used.has(id)) continue;
+      const shape = tables.glyf.subarray(offset(id), offset(id + 1));
+      shapes.push([size, shape]);
+      size += shape.length + 3 & ~3;
+    }
+    places.setUint32(4 * count, size);
+    const glyf = new Uint8Array(size), newHead = tables.head.slice();
+    for (const [at, shape] of shapes) glyf.set(shape, at);
+    newHead[51] = 1;   // the index uses 4-byte offsets
+    const kept = Object.entries({ "cvt ": tables["cvt "], fpgm: tables.fpgm, glyf, head: newHead, hhea: tables.hhea, hmtx: tables.hmtx, loca: new Uint8Array(places.buffer), maxp: tables.maxp, prep: tables.prep }).filter(([, data]) => data);
+    let at = 12 + 16 * kept.length;
+    const file = new Uint8Array(kept.reduce((n, [, data]) => n + (data.length + 3 & ~3), at)), out = new DataView(file.buffer);
+    out.setUint32(0, 0x10000);
+    out.setUint16(4, kept.length);
+    kept.forEach(([tag, data], i) => {
+      file.set(data, at);
+      let sum = 0;
+      for (let j = at; j < at + data.length; j += 4) sum = sum + out.getUint32(j) >>> 0;
+      file.set([...tag].map(c => c.charCodeAt()), 12 + 16 * i);
+      [sum, at, data.length].forEach((value, j) => out.setUint32(16 + 16 * i + 4 * j, value));
+      at += data.length + 3 & ~3;
+    });
+    return file;
+  };
+  return { name, glyph, advance, box, subset, ascent: scale(view.getInt16(hhea + 4)), descent: scale(view.getInt16(hhea + 6)), used: new Map() };
+}
+
+// Reads where the browser put every line of the resume. Returns the pages as lists of boxes and texts, in pixels.
+function layOut(blocks, t) {
+  const sheet = document.createElement("div"), pen = document.createElement("canvas").getContext("2d");
+  render(blocks, sheet, t);
+  sheet.style.cssText = "position: absolute; left: -9999px; top: 0; min-height: 0;";
+  document.body.append(sheet);
+  // Small capitals are written out as smaller capital letters.
+  for (const el of sheet.children) {
+    if (getComputedStyle(el).fontVariantCaps !== "small-caps") continue;
+    el.style.fontVariantCaps = "normal";
+    el.replaceChildren(...el.textContent.split(/(\p{Ll}+)/u).map((text, i) => {
+      const span = document.createElement("span");
+      span.textContent = text.toUpperCase();
+      if (i % 2) span.style.fontSize = ".7em";
+      return span;
+    }));
+  }
+
+  const origin = sheet.getBoundingClientRect(), parts = [];   // a part is one line of text, with the borders that touch it
+  for (const el of sheet.children) {
+    const style = getComputedStyle(el), side = name => parseFloat(style[name]), rect = el.getBoundingClientRect();
+    const x = rect.left - origin.left, y = rect.top - origin.top, lineHeight = side("lineHeight");
+    const top = y + side("borderTopWidth") + side("paddingTop"), bottom = y + rect.height - side("borderBottomWidth") - side("paddingBottom");
+    const count = Math.max(1, Math.round((bottom - top) / lineHeight)), keep = looks(t)[el.classList[0]].keep;
+    const lines = Array.from({ length: count }, (_, i) => ({
+      top: i ? top + i * lineHeight : y,
+      bottom: i < count - 1 ? top + (i + 1) * lineHeight : y + rect.height,
+      keep: i < count - 1 ? keep || i === 0 || i === count - 2 : keep,   // never one line of a paragraph alone on a page
+      boxes: [], texts: []
+    }));
+    const box = (line, color, left, top, width, height) => line.boxes.push({ color, x: left, y: top, width, height });
+    if (style.backgroundColor !== "rgba(0, 0, 0, 0)") for (const line of lines) box(line, style.backgroundColor, x, line.top, rect.width, line.bottom - line.top);
+    for (const [name, line] of [["Top", lines[0]], ["Bottom", lines[count - 1]]]) {
+      const width = side(`border${name}Width`), color = style[`border${name}Color`], edge = name === "Top" ? y : y + rect.height - width;
+      if (width && style[`border${name}Style`] === "double") for (const at of [edge, edge + width * 2 / 3]) box(line, color, x, at, rect.width, width / 3);
+      else if (width) box(line, color, x, edge, rect.width, width);
+    }
+    for (const line of lines) {
+      if (side("borderLeftWidth")) box(line, style.borderLeftColor, x, line.top, side("borderLeftWidth"), line.bottom - line.top);
+      if (side("borderRightWidth")) box(line, style.borderRightColor, x + rect.width - side("borderRightWidth"), line.top, side("borderRightWidth"), line.bottom - line.top);
+    }
+
+    for (const span of el.children) {
+      if (!span.firstChild) continue;
+      const s = getComputedStyle(span), size = parseFloat(s.fontSize), node = span.firstChild, range = document.createRange();
+      const look = {
+        size, color: s.color, letter: parseFloat(s.letterSpacing) || 0, family: s.fontFamily.split(",")[0].replace(/"/g, ""),
+        style: [s.fontWeight >= 600 && "Bold", s.fontStyle === "italic" && "Italic"].filter(Boolean).join(" ") || "Regular"
+      };
+      pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const ascent = Math.round(pen.measureText("x").fontBoundingBoxAscent);
+      let text = null, at = 0;
+      for (const char of node.data) {
+        range.setStart(node, at);
+        range.setEnd(node, at += char.length);
+        const place = range.getClientRects()[0];
+        if (!place) continue;
+        const middle = (place.top + place.bottom) / 2 - origin.top;
+        const line = lines[Math.max(0, Math.min(count - 1, Math.floor((middle - top) / lineHeight)))];
+        if (!text || text.line !== line) {
+          text = { ...look, line, text: "", x: place.left - origin.left, y: line.texts[0]?.y ?? place.top - origin.top + ascent };
+          if (el.classList[0] === "bullet" && !lines[0].texts.length) line.texts.push({ ...text, ...look, text: "• ", x: x - 24, color: style.color, style: "Regular" });
+          line.texts.push(text);
+        }
+        text.text += s.textTransform === "uppercase" ? char.toUpperCase() : char;
+      }
+      if (text) text.text += " ";   // keeps the words apart when the text is copied or read by hiring software
+    }
+    parts.push(...lines);
+  }
+  sheet.remove();
+
+  const margin = t.margins[0] / 15, room = 1056 - 2 * margin, pages = [];
+  let start = 0;
+  for (let i = 0; i < parts.length;) {
+    let end = i;
+    while (parts[end].keep && end < parts.length - 1) end++;
+    if (parts[end].bottom - parts[i].top > room) end = i;   // too tall to keep together
+    if (!pages.length || parts[end].bottom - start > room) { pages.push([]); start = parts[i].top; }
+    for (; i <= end; i++) {
+      for (const item of [...parts[i].boxes, ...parts[i].texts]) pages.at(-1).push({ ...item, y: item.y - start + margin });
+    }
+  }
+  return pages;
+}
+
+// Returns null when a letter or font cannot be written, for example an emoji or Telugu text.
+async function pdfFile(blocks, t) {
+  blocks = JSON.parse(JSON.stringify(blocks).normalize("NFC"));   // accents as single letters
+  if (/[\p{M}\p{Script=Arabic}\p{Script=Hebrew}]/u.test(JSON.stringify(blocks))) return null;
+  const pages = layOut(blocks, t), fonts = {};
+  const n = value => +value.toFixed(3), color = css => css.match(/\d+/g).slice(0, 3).map(c => n(c / 255)).join(" ");
+  const hex = value => value.toString(16).padStart(4, "0");
+
+  const contents = [];
+  for (const items of pages) {
+    let content = "";
+    for (const item of items) {
+      if (item.width) { content += `${color(item.color)} rg ${n(item.x * .75)} ${n(792 - (item.y + item.height) * .75)} ${n(item.width * .75)} ${n(item.height * .75)} re f\n`; continue; }
+      const key = `${item.family} ${item.style}`;
+      if (!(key in fonts)) fonts[key] = await loadFont(item.family, item.style);
+      const font = fonts[key];
+      if (!font) return null;
+      let codes = "";
+      for (const char of item.text.replace(/[\u00a0\t]/g, " ")) {
+        const id = font.glyph(char.codePointAt());
+        if (!id) return null;
+        font.used.set(id, char);
+        codes += hex(id);
+      }
+      content += `BT ${color(item.color)} rg /F${Object.keys(fonts).indexOf(key)} ${n(item.size * .75)} Tf ${n(item.letter * .75)} Tc ${n(item.x * .75)} ${n(792 - item.y * .75)} Td <${codes}> Tj ET\n`;
+    }
+    contents.push(content);
+  }
+
+  const objects = [], add = object => objects.push(object);   // returns the object's number
+  const stream = async (data, extra = "") => {
+    const packed = await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer();
+    return add([`<< ${extra}/Filter /FlateDecode /Length ${packed.byteLength} >>\nstream\n`, packed, "\nendstream"]);
+  };
+  add(["<< /Type /Catalog /Pages 2 0 R /Lang (en-US) >>"]);
+  add([]);   // the list of pages, filled in below
+  const names = [];
+  for (const font of Object.values(fonts)) {
+    const ids = [...font.used.keys()].sort((a, b) => a - b), name = "RESUME+" + font.name;
+    const file = font.subset(ids);
+    const data = await stream(file, `/Length1 ${file.length} `);
+    const italic = /italic/i.test(name);
+    const descriptor = add([`<< /Type /FontDescriptor /FontName /${name} /Flags ${italic ? 68 : 4} /FontBBox [${font.box.join(" ")}] /ItalicAngle ${italic ? -12 : 0} /Ascent ${font.ascent} /Descent ${font.descent} /CapHeight ${font.ascent} /StemV 80 /FontFile2 ${data} 0 R >>`]);
+    const letters = add([`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} 0 R /CIDToGIDMap /Identity /W [${ids.map(id => `${id} [${font.advance(id)}]`).join(" ")}] >>`]);
+    const utf16 = char => [...Array(char.length).keys()].map(i => hex(char.charCodeAt(i))).join("");
+    const lists = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const some = ids.slice(i, i + 100);
+      lists.push(`${some.length} beginbfchar\n${some.map(id => `<${hex(id)}> <${utf16(font.used.get(id))}>`).join("\n")}\nendbfchar\n`);
+    }
+    const unicode = await stream(`/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Letters def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <ffff>\nendcodespacerange\n${lists.join("")}endcmap\nend\nend`);
+    names.push(`/F${names.length} ${add([`<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${letters} 0 R] /ToUnicode ${unicode} 0 R >>`])} 0 R`);
+  }
+  const kids = [];
+  for (const content of contents) {
+    const data = await stream(content);
+    kids.push(`${add([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << ${names.join(" ")} >> >> /Contents ${data} 0 R >>`])} 0 R`);
+  }
+  objects[1] = [`<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(" ")}] >>`];
+
+  const file = ["%PDF-1.7\n"], places = [];
+  let size = file[0].length;
+  const write = part => { file.push(part); size += part.byteLength ?? part.length; };
+  objects.forEach((object, i) => {
+    places.push(size);
+    [`${i + 1} 0 obj\n`, ...object, "\nendobj\n"].forEach(write);
+  });
+  const table = size;
+  write(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${places.map(at => String(at).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`);
+  return new Blob(file, { type: "application/pdf" });
+}
+
+// ---------- Page ----------
+const input = document.getElementById("text"), save = document.getElementById("save"), pdf = document.getElementById("pdf");
+let resume;
+
+function update() {
+  resume = parse(input.value);
+  save.disabled = pdf.disabled = !resume.blocks.length;
+  render(resume.blocks, page, template);
+  if (!templates.hidden) showChoices();
+}
+
+// ---------- Template menu ----------
+const page = document.getElementById("page"), menu = document.getElementById("menu"), templates = document.getElementById("templates");
+let template = TEMPLATES[0];
+
+const sheet = document.createElement("style");
+sheet.textContent = TEMPLATES.map(templateCss).join("\n");
+document.head.append(sheet);
+
+// Each choice shows the top of the resume in that template, or of the example while the box is empty.
+function showChoices() {
+  const blocks = resume.blocks.length ? resume.blocks : parse(input.placeholder).blocks;
+  document.getElementById("choices").replaceChildren(...TEMPLATES.map(t => {
+    const button = document.createElement("button"), thumb = document.createElement("span"), small = document.createElement("small"), paper = document.createElement("div");
+    button.className = "choice";
+    button.dataset.id = t.id;
+    button.setAttribute("aria-pressed", t === template);
+    thumb.className = "thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    render(blocks.slice(0, 30), paper, t);
+    thumb.append(paper);
+    small.textContent = t.note;
+    button.append(thumb, t.title, small);
+    return button;
+  }));
+}
+
+function useTemplate(id) {
+  template = TEMPLATES.find(t => t.id === id) || TEMPLATES[0];
+  render(resume.blocks, page, template);
+  for (const button of document.querySelectorAll(".choice")) button.setAttribute("aria-pressed", button.dataset.id === template.id);
+}
+
+function toggleMenu(open) {
+  templates.hidden = !open;
+  document.querySelector("main").classList.toggle("choosing", open);
+  menu.setAttribute("aria-expanded", open);
+  if (open) showChoices();
+}
+
+menu.addEventListener("click", () => toggleMenu(templates.hidden));
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || templates.hidden) return;
+  toggleMenu(false);
+  menu.focus();
+});
+document.getElementById("choices").addEventListener("click", event => {
+  const button = event.target.closest(".choice");
+  if (!button) return;
+  useTemplate(button.dataset.id);
+  store("readwrite", s => s.put(template.id, "template"));
+});
+
+// Shrinks the page to fit the window, so lines break where they will in Word.
+new ResizeObserver(([entry]) => page.style.zoom = Math.min(1, entry.contentRect.width / 816)).observe(page.parentElement);
+
+// "Alex Carter Vulnerability Management Analyst Resume"
+function fileName({ name, blocks }) {
+  const texts = type => blocks.filter(b => b.type === type).flatMap(b => b.text.split(/\s*[|•]\s*/));
+  const subtitle = texts("subtitle");
+  const role = [...subtitle, ...texts("contact").filter(t => !CONTACT.test(t)), ...texts("role")].find(t => ROLE.test(t)) || subtitle[0] || texts("role")[0] || "";
+  const person = name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s.'-])\p{L}/gu, c => c.toUpperCase()) : name;
+  return [person, role, "Resume"].join(" ").replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+input.addEventListener("input", update);
+document.getElementById("paste").addEventListener("click", async () => {
+  const text = await navigator.clipboard.readText().catch(() => "");
+  input.focus();
+  say(text ? "" : "Nothing to paste. Copy your resume text first, or press Ctrl+V.");
+  if (!text) return;
+  // Replaces what is in the box. Ctrl+Z brings the old text back.
+  input.select();
+  document.execCommand("insertText", false, text);
+  input.setSelectionRange(0, 0);
+  input.scrollTop = 0;
+});
+// ---------- Saving ----------
+// The chosen folder is kept in the browser's own storage, so the question is asked only once.
+const changeFolder = document.getElementById("folder");
+let folder = null;
+
+const say = text => document.getElementById("message").textContent = text;
+
+function store(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("resume-to-word", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("settings");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = action(open.result.transaction("settings", mode).objectStore("settings"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    };
+  });
+}
+
+function showFolder() {
+  changeFolder.hidden = !folder;
+  if (folder) changeFolder.title = `Resumes are saved in "${folder.name}"`;
+}
+
+async function chooseFolder() {
+  folder = await showDirectoryPicker({ id: "resumes", mode: "readwrite", startIn: "desktop" });
+  await store("readwrite", s => s.put(folder, "folder"));
+  showFolder();
+}
+
+// Adds " (1)", " (2)" and so on, so an earlier resume is never overwritten.
+async function freeName(name) {
+  const taken = new Set();
+  for await (const key of folder.keys()) taken.add(key.toLowerCase());
+  let free = name;
+  for (let n = 1; taken.has(free.toLowerCase()); n++) free = name.replace(/\.\w+$/, ` (${n})$&`);
+  return free;
+}
+
+async function saveFile(blob, name) {
+  if (!window.showDirectoryPicker) {   // browsers without folder access, such as Firefox
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    return;
+  }
+  if (!folder) await chooseFolder();
+  else if (await folder.requestPermission({ mode: "readwrite" }) !== "granted") return say("Not saved. Press the button again and allow access to the folder.");
+  const free = await freeName(name);
+  const file = await (await folder.getFileHandle(free, { create: true })).createWritable();
+  await file.write(blob);
+  await file.close();
+  say(`Saved "${free}" in "${folder.name}".`);
+}
+
+async function savePdf() {
+  const name = fileName(resume), blob = await pdfFile(resume.blocks, template).catch(() => null);
+  if (blob) return saveFile(blob, name + ".pdf");
+  // The browser's own print window can write any letter.
+  const title = document.title;
+  document.title = name;
+  say("In the print window, choose Save as PDF.");
+  print();
+  document.title = title;
+}
+
+function explain(error) {
+  if (error.name === "AbortError") say(folder ? "" : "Not saved. No folder was chosen.");
+  else if (error.name === "NotFoundError") say("Not saved. The folder was moved or deleted. Press Change folder.");
+  else if (error.name === "SecurityError") say("Not saved yet. Press the button again.");   // the click ran out while a question was open
+  else say("Not saved. " + error.message);
+}
+
+save.addEventListener("click", () => saveFile(zip(docxFiles(resume.blocks, template)), fileName(resume) + ".docx").catch(explain));
+pdf.addEventListener("click", () => savePdf().catch(explain));
+changeFolder.addEventListener("click", () => chooseFolder().then(() => say(`Resumes will be saved in "${folder.name}".`)).catch(explain));
+store("readonly", s => s.get("folder")).then(saved => { folder = saved || null; showFolder(); });
+store("readonly", s => s.get("template")).then(useTemplate);
+update();
+</script>
+</body>
+</html>
