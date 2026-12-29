@@ -1,4 +1,5 @@
 """Part 1.2 to 1.5: passwords, other websites, and who can see what."""
+
 import json
 import re
 
@@ -10,16 +11,50 @@ import dashboard
 # Every address of the dashboard. test_every_address_is_in_these_lists fails when a new one is missing here.
 READ = ["/data", "/resume", "/made.docx", "/made.pdf", "/live", "/apply-file", "/own-resume"]
 CHANGE = ["/list", "/mark", "/select", "/welcome", "/dismiss", "/read-again", "/one-resume", "/make-resume", "/settings", "/password", "/add-profile", "/scan"]
-CHANGE_APPLY = ["/apply-start", "/apply-stop", "/apply-test", "/apply-details", "/apply-answer", "/apply-seen", "/apply-forget", "/apply-resume", "/apply-default", "/apply-delete"]
+CHANGE_APPLY = [
+    "/apply-start",
+    "/apply-stop",
+    "/apply-test",
+    "/apply-details",
+    "/apply-answer",
+    "/apply-seen",
+    "/apply-forget",
+    "/apply-resume",
+    "/apply-default",
+    "/apply-delete",
+]
 OPEN_TO_ALL = ["/", "/login", "/logout", "/resume-to-word.html"]  # no data of a profile in them
 
 LINK = "https://example.com/jobs/12345"
 JOB = dashboard.job_id({"direct link": LINK})
 UPLOAD = "0011223344556677"
 # One body that has what each address needs, so that nothing is refused only because something is missing.
-BODY = {"file": "links.txt", "add": "https://intruder.example/jobs", "remove": "", "link": LINK, "state": "Closed", "on": True, "job": JOB, "text": "Intruder", "template": "classic",
-        "hours": 4, "filters": {}, "old": PASSWORDS["ann"], "new": "intruder-password", "name": "intruder", "password": "intruder-password", "test": False, "jobs": [{"link": LINK, "resume": UPLOAD}],
-        **dict.fromkeys(dashboard.TEXT_DETAILS, "intruder"), "experience": [], "education": [], "answers": [], "key": "why", "content": "JVBERi0xLjQ=", "id": UPLOAD}
+BODY = {
+    "file": "links.txt",
+    "add": "https://intruder.example/jobs",
+    "remove": "",
+    "link": LINK,
+    "state": "Closed",
+    "on": True,
+    "job": JOB,
+    "text": "Intruder",
+    "template": "classic",
+    "hours": 4,
+    "filters": {},
+    "old": PASSWORDS["ann"],
+    "new": "intruder-password",
+    "name": "intruder",
+    "password": "intruder-password",
+    "test": False,
+    "jobs": [{"link": LINK, "resume": UPLOAD}],
+    **dict.fromkeys(dashboard.TEXT_DETAILS, "intruder"),
+    "experience": [],
+    "education": [],
+    "answers": [],
+    "key": "why",
+    "content": "JVBERi0xLjQ=",
+    "id": UPLOAD,
+}
 
 
 def fill(folder, name):
@@ -30,7 +65,9 @@ def fill(folder, name):
         (folder / file).write_text(text, encoding="utf-8")
     (folder / "resumes").mkdir()
     (folder / "resumes" / f"{JOB}-job.txt").write_text(f"public-{name}")
-    (folder / "resumes" / f"{JOB}-made.json").write_text(json.dumps({"text": f"public-{name}", "template": "classic", "name": f"public-{name}", "date": "2026-01-01 10:00"}))
+    (folder / "resumes" / f"{JOB}-made.json").write_text(
+        json.dumps({"text": f"public-{name}", "template": "classic", "name": f"public-{name}", "date": "2026-01-01 10:00"})
+    )
     (folder / "resumes" / f"{JOB}-made.pdf").write_bytes(f"%PDF public-{name}".encode())
     (folder / "resumes" / f"{JOB}-made.docx").write_bytes(f"PK public-{name}".encode())
     secret = f"secret-{name}"
@@ -41,8 +78,29 @@ def fill(folder, name):
     (apply / "details.json").write_text(json.dumps({"first_name": secret}))
     (apply / "answers.json").write_text(json.dumps({"why": {"question": "Why?", "answer": secret}}))
     (apply / "settings.json").write_text(json.dumps({"test": True, "default": "", "resumes": [{"id": UPLOAD, "name": secret, "file": f"{secret}.pdf"}]}))
-    (apply / "applications.json").write_text(json.dumps({"run": {}, "jobs": {JOB: {
-        "row": row, "resume": UPLOAD, "test": True, "run": "", "status": "Tested", "reason": "", "detail": secret, "time": "2026-01-01 10:00", "clicked": False, "questions": [], "sent": {}, "files": ["before.png"]}}}))
+    (apply / "applications.json").write_text(
+        json.dumps(
+            {
+                "run": {},
+                "jobs": {
+                    JOB: {
+                        "row": row,
+                        "resume": UPLOAD,
+                        "test": True,
+                        "run": "",
+                        "status": "Tested",
+                        "reason": "",
+                        "detail": secret,
+                        "time": "2026-01-01 10:00",
+                        "clicked": False,
+                        "questions": [],
+                        "sent": {},
+                        "files": ["before.png"],
+                    }
+                },
+            }
+        )
+    )
 
 
 @pytest.fixture
@@ -58,6 +116,7 @@ def files(folder):
 
 
 # ---------- passwords ----------
+
 
 def test_passwords_are_only_stored_hashed(profiles, client):
     assert dashboard.add_profile("dave", "dave-password-1") is None
@@ -98,6 +157,7 @@ def test_four_wrong_passwords_do_not_lock(client):
 
 # ---------- other websites ----------
 
+
 def test_a_post_from_another_website_is_refused(filled, client, ports):
     ann = client()
     assert ann.login("ann")
@@ -112,9 +172,10 @@ def test_a_post_from_another_website_is_refused(filled, client, ports):
 
 # ---------- who can see what ----------
 
+
 def test_every_address_is_in_these_lists():
     source = (PROJECT / "dashboard.py").read_text(encoding="utf-8")
-    server = source[source.index("class Handler"):source.index("class Server")]
+    server = source[source.index("class Handler") : source.index("class Server")]
     found = {path for line in server.splitlines() if "self.path" in line for path in re.findall(r'"(/[\w.-]*)"', line)}
     assert found - {"/made", "/apply-"} == {*READ, *CHANGE, *CHANGE_APPLY, *OPEN_TO_ALL}
 

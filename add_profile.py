@@ -1,4 +1,5 @@
 """Adds a person who can log in, or gives an existing one a new password. The first person is the owner and sees every profile."""
+
 import json
 import re
 import secrets

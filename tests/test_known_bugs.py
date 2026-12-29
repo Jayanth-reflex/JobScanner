@@ -1,4 +1,5 @@
 """Part 2: bugs that were found on 2026-12-28 and are fixed now."""
+
 import json
 import re
 
@@ -61,7 +62,10 @@ def test_the_welcome_window_shows_once_and_only_with_its_setting(profiles, clien
     dashboard.change_settings(profiles / "folder-bob", {"welcome": True})
     ann, bob = client(), client()
     assert ann.login("ann") and bob.login("bob")
-    answers = [json.loads(ask.body)["show"] for ask in (ann.post("/welcome", {}), ann.post("/welcome?profile=bob", {}), bob.post("/welcome", {}), bob.post("/welcome", {}))]
+    answers = [
+        json.loads(ask.body)["show"]
+        for ask in (ann.post("/welcome", {}), ann.post("/welcome?profile=bob", {}), bob.post("/welcome", {}), bob.post("/welcome", {}))
+    ]
     assert answers == [False, False, True, False]
 
 

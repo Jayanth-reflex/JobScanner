@@ -1,4 +1,5 @@
 """Part 1.6 to 1.8: when an application is sent, and when it is not."""
+
 import json
 
 import pytest
@@ -73,7 +74,9 @@ def while_filling(monkeypatch, action):
             note(text)
             if waiting:
                 waiting.pop()()
+
         return real(browser, job, person, answers, resume, test, noted, *rest)
+
     monkeypatch.setattr(dashboard, "apply", wrapped)
 
 
@@ -106,6 +109,7 @@ def test_a_job_is_not_applied_to_again_after_a_crash_on_continue(applicant, site
 
     def crash(self, form, old):
         raise RuntimeError("stopped")
+
     with monkeypatch.context() as patch:
         patch.setattr(apply.Application, "confirmed", crash)
         applicant.start(link)
@@ -124,17 +128,21 @@ def test_stop_works_right_after_continue(applicant, site, monkeypatch):
     def click(self, frame, button):
         real(self, frame, button)
         assert json.loads(applicant.client.post("/apply-stop", {}).body) == {"error": ""}
+
     monkeypatch.setattr(apply.Application, "click", click)
     applicant.start(link)
     assert applicant.result(link)["reason"] == "Stopped by user"
     assert (site.clicks, site.sent) == (0, [])
 
 
-@pytest.mark.parametrize("page, status, reason", [
-    ("captcha", "Needs you", "CAPTCHA required"),
-    ("login", "Needs you", "Login or account required"),
-    ("question", "Waiting for answer", "Waiting for your consent or answer"),
-])
+@pytest.mark.parametrize(
+    "page, status, reason",
+    [
+        ("captcha", "Needs you", "CAPTCHA required"),
+        ("login", "Needs you", "Login or account required"),
+        ("question", "Waiting for answer", "Waiting for your consent or answer"),
+    ],
+)
 def test_auto_apply_stops_when_it_needs_the_person(applicant, site, page, status, reason):
     link = site.link(page)
     applicant.select(link)

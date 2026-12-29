@@ -1,4 +1,5 @@
 """The dashboard. Only the people in profiles/users.json can log in. Each person has their own links, job roles, settings and results in a folder under profiles."""
+
 import base64
 import csv
 import hashlib
@@ -91,7 +92,10 @@ def change_list(path, pasted, remove):
         same = len(new) - len(added) - sum(not words(line) for line in new)
         message = f"Added {len(added)}." + (f" {same} already in the list." if same else "")
         if bad:
-            message += f" Not added, because {'a link must start with http:// or https://' if path.name == 'links.txt' else 'there are no words in it'}: " + ", ".join(bad)
+            message += (
+                f" Not added, because {'a link must start with http:// or https://' if path.name == 'links.txt' else 'there are no words in it'}: "
+                + ", ".join(bad)
+            )
         return len(added), message
 
 
@@ -232,8 +236,11 @@ def first_welcome(folder):
 
 def missing(folder):
     """What a person must still fill in before a scan can run."""
-    return [what for what, there in (("job roles", any(not t.startswith("-") for t in lines(folder / "jobs.txt"))),
-                                     ("links", lines(folder / "links.txt"))) if not there]
+    return [
+        what
+        for what, there in (("job roles", any(not t.startswith("-") for t in lines(folder / "jobs.txt"))), ("links", lines(folder / "links.txt")))
+        if not there
+    ]
 
 
 def next_scan(folder):
@@ -249,8 +256,7 @@ def run_scans():
     while True:
         time.sleep(1)
         try:
-            planned = [(when, folder) for person in users().values()
-                       if (when := next_scan(folder := PROFILES / person["folder"])) and when <= datetime.now()]
+            planned = [(when, folder) for person in users().values() if (when := next_scan(folder := PROFILES / person["folder"])) and when <= datetime.now()]
             with save_lock:
                 if not asked and not planned:
                     continue
@@ -259,8 +265,12 @@ def run_scans():
                     asked.remove(scanning)
             change_settings(scanning, {"last": datetime.now().strftime(CLOCK)})
             start = time.time()
-            subprocess.run([sys.executable, HERE / "scanner.py", "--once", "--folder", scanning, "--location=" + LOCATION],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            subprocess.run(
+                [sys.executable, HERE / "scanner.py", "--once", "--folder", scanning, "--location=" + LOCATION],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
             drop_old_pictures(scanning, start)
         except Exception as error:  # one person's problem must not stop the scans of the others
             print("Scan problem:", error)
@@ -352,8 +362,13 @@ def read_descriptions():
 def resume_state(folder, row):
     job = job_id(row)
     own = made_text(folder, resume_of(folder, job))
-    return {"id": job, "made": own and {"name": own["name"], "date": own["date"]}, "described": bool(read(description_file(folder, job))),
-            "problem": problems.get((folder, job), ""), "now": working == (folder, job)}
+    return {
+        "id": job,
+        "made": own and {"name": own["name"], "date": own["date"]},
+        "described": bool(read(description_file(folder, job))),
+        "problem": problems.get((folder, job), ""),
+        "now": working == (folder, job),
+    }
 
 
 def find_job(folder, job):
@@ -366,8 +381,28 @@ def find_job(folder, job):
 
 APPLY_PAUSE = 30  # seconds between two applications of one person
 FILE_START = {".pdf": b"%PDF", ".docx": b"PK", ".doc": b"\xd0\xcf\x11\xe0"}
-TEXT_DETAILS = ("first_name", "last_name", "email", "phone", "street", "city", "state", "zip", "country", "linkedin", "github", "website", "years",
-                "skills", "notice", "current_pay", "expected_pay", "authorization", "authorized", "sponsorship")
+TEXT_DETAILS = (
+    "first_name",
+    "last_name",
+    "email",
+    "phone",
+    "street",
+    "city",
+    "state",
+    "zip",
+    "country",
+    "linkedin",
+    "github",
+    "website",
+    "years",
+    "skills",
+    "notice",
+    "current_pay",
+    "expected_pay",
+    "authorization",
+    "authorized",
+    "sponsorship",
+)
 LIST_DETAILS = {"experience": ("title", "company", "from", "to", "what"), "education": ("school", "degree", "field", "year")}
 now_applying = {}  # folder -> what happens now
 live = {}  # folder -> job title and latest picture of the form, for the live window. Only in memory.
@@ -447,7 +482,9 @@ def copy_resume(folder, choice, to):
 
 def sent_keys(folder):
     """The jobs that were applied to, or maybe were. They are never applied to again."""
-    done = [a["row"] for a in applications(folder)["jobs"].values() if a["clicked"] or a["status"] in ("Applied", "Unconfirmed") or a["reason"] == "Already applied"]
+    done = [
+        a["row"] for a in applications(folder)["jobs"].values() if a["clicked"] or a["status"] in ("Applied", "Unconfirmed") or a["reason"] == "Already applied"
+    ]
     done += [row for row in rows(folder / "applied.csv") if row["marked"] == "Applied"]
     return set().union(*map(job_keys, done))
 
@@ -473,8 +510,19 @@ def start_applying(folder, wanted, test):
                 busy |= job_keys(row)
                 everything["jobs"].pop(job_id(row), None)  # so it comes last in the queue
                 everything["jobs"][job_id(row)] = {
-                    "row": row, "resume": one["resume"], "test": test, "run": run["id"], "status": "Queued", "reason": "", "detail": "",
-                    "time": datetime.now().strftime("%Y-%m-%d %H:%M"), "clicked": False, "questions": [], "sent": {}, "files": []}
+                    "row": row,
+                    "resume": one["resume"],
+                    "test": test,
+                    "run": run["id"],
+                    "status": "Queued",
+                    "reason": "",
+                    "detail": "",
+                    "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    "clicked": False,
+                    "questions": [],
+                    "sent": {},
+                    "files": [],
+                }
         everything["run"] = run
         store(folder, "applications", everything)
 
@@ -536,7 +584,9 @@ def go_on(folder):
     with save_lock:
         everything, answers, person = applications(folder), load(folder, "answers"), load(folder, "details")
         for a in everything["jobs"].values():
-            if a["status"] == "Waiting for answer" and all(q["key"] in answers or q["general"] in answers or q["detail"] and detail(person, q["detail"]) for q in a["questions"]):
+            if a["status"] == "Waiting for answer" and all(
+                q["key"] in answers or q["general"] in answers or q["detail"] and detail(person, q["detail"]) for q in a["questions"]
+            ):
                 a.update(status="Queued", reason="", detail="", questions=[])
         store(folder, "applications", everything)
 
@@ -570,9 +620,27 @@ def apply_one(browser, folder, job):
     try:
         files = copy_resume(folder, a["resume"], here)
     except (OSError, KeyError, StopIteration):
-        return {"result": "Resume upload failed", "detail": "The resume file is no longer there.", "questions": [], "sent": {}, "clicked": False, "before": b"", "after": b""}
-    done = apply(browser, a["row"], load(folder, "details"), load(folder, "answers"), files, a["test"] or apply_settings(folder)["test"],
-                 lambda text: now_applying.update({folder: text}), check, claim, watch)
+        return {
+            "result": "Resume upload failed",
+            "detail": "The resume file is no longer there.",
+            "questions": [],
+            "sent": {},
+            "clicked": False,
+            "before": b"",
+            "after": b"",
+        }
+    done = apply(
+        browser,
+        a["row"],
+        load(folder, "details"),
+        load(folder, "answers"),
+        files,
+        a["test"] or apply_settings(folder)["test"],
+        lambda text: now_applying.update({folder: text}),
+        check,
+        claim,
+        watch,
+    )
     done["files"] = [file.name for file in files if done["sent"].get("Resume") == file.name]
     for name, file in (("before", "before.png"), ("after", SENT if done["clicked"] else "after.png")):
         if done[name]:
@@ -584,10 +652,30 @@ def apply_one(browser, folder, job):
 def finish(folder, job, done):
     """Saves how the application ended."""
     result, a = done["result"], applications(folder)["jobs"][job]
-    status = ("Applied" if result == "Applied" else "Unconfirmed" if result == "Unconfirmed" else "Waiting for answer" if done["questions"]
-              else "Needs you" if result in NEEDS_YOU or result in ("Missing details", "Waiting for your consent or answer") else "Tested" if result.startswith("Test mode") else "Failed")
-    change_application(folder, job, status=status, reason="" if status == "Applied" else "Unknown" if status == "Unconfirmed" else result, detail=done["detail"],
-                       questions=done["questions"], sent=done["sent"], clicked=done["clicked"], files=done.get("files", []))
+    status = (
+        "Applied"
+        if result == "Applied"
+        else "Unconfirmed"
+        if result == "Unconfirmed"
+        else "Waiting for answer"
+        if done["questions"]
+        else "Needs you"
+        if result in NEEDS_YOU or result in ("Missing details", "Waiting for your consent or answer")
+        else "Tested"
+        if result.startswith("Test mode")
+        else "Failed"
+    )
+    change_application(
+        folder,
+        job,
+        status=status,
+        reason="" if status == "Applied" else "Unknown" if status == "Unconfirmed" else result,
+        detail=done["detail"],
+        questions=done["questions"],
+        sent=done["sent"],
+        clicked=done["clicked"],
+        files=done.get("files", []),
+    )
     if status == "Applied":
         try:
             mark(folder, a["row"]["direct link"], "Applied")
@@ -618,7 +706,13 @@ def apply_queue(folder):
                         browser.close()
             except Exception as error:
                 clicked = applications(folder)["jobs"][job]["clicked"]
-                done = {"result": "Unconfirmed" if clicked else "Unknown", "detail": str(error).splitlines()[0] if str(error) else type(error).__name__, "questions": [], "sent": {}, "clicked": clicked}
+                done = {
+                    "result": "Unconfirmed" if clicked else "Unknown",
+                    "detail": str(error).splitlines()[0] if str(error) else type(error).__name__,
+                    "questions": [],
+                    "sent": {},
+                    "clicked": clicked,
+                }
             finish(folder, job, done)
             stopped.discard(folder)
             go_on(folder)  # an answer given in the meantime
@@ -634,8 +728,14 @@ def run_applications():
         folder = PROFILES / person["folder"]
         for job, a in applications(folder)["jobs"].items():
             if a["status"] in ("Queued", "Filling"):
-                change_application(folder, job, status="Unconfirmed" if a["clicked"] else "Failed", reason="Unknown",
-                                   detail="The dashboard program was restarted " + ("while the form was being sent." if a["clicked"] else "before this job was finished. Nothing was submitted."))
+                change_application(
+                    folder,
+                    job,
+                    status="Unconfirmed" if a["clicked"] else "Failed",
+                    reason="Unknown",
+                    detail="The dashboard program was restarted "
+                    + ("while the form was being sent." if a["clicked"] else "before this job was finished. Nothing was submitted."),
+                )
     while True:
         time.sleep(1)
         for person in users().values():
@@ -665,13 +765,33 @@ def apply_data(folder):
     choices = resume_choices(folder)
     default = s["default"] if any(c["id"] == s["default"] for c in choices) else ""
     return {
-        "test": s["test"], "resumes": choices, "default": default, "own": s["resumes"], "details": load(folder, "details"), "reasons": REASONS,
+        "test": s["test"],
+        "resumes": choices,
+        "default": default,
+        "own": s["resumes"],
+        "details": load(folder, "details"),
+        "reasons": REASONS,
         "answers": [{"key": key, "question": a["question"], "answer": a["answer"]} for key, a in load(folder, "answers").items()],
-        "jobs": [{**{k: v for k, v in a.items() if k != "row"}, "id": job, "link": a["row"]["direct link"], "title": a["row"]["job title"], "company": a["row"]["company"], "location": a["row"]["location"],
-                  "closed": a["row"]["direct link"] in closed or bool(job_keys(a["row"]) & dismissed)}
-                 for job, a in reversed(jobs.items())],
-        "now": now_applying.get(folder, ""), "summary": {"id": everything["run"].get("id", ""), "total": len(run) + (skipped or 0), "applied": sum(a["status"] == "Applied" for a in run),
-                                                       "left": sum(a["status"] in ("Queued", "Filling") for a in run), "counts": counts},
+        "jobs": [
+            {
+                **{k: v for k, v in a.items() if k != "row"},
+                "id": job,
+                "link": a["row"]["direct link"],
+                "title": a["row"]["job title"],
+                "company": a["row"]["company"],
+                "location": a["row"]["location"],
+                "closed": a["row"]["direct link"] in closed or bool(job_keys(a["row"]) & dismissed),
+            }
+            for job, a in reversed(jobs.items())
+        ],
+        "now": now_applying.get(folder, ""),
+        "summary": {
+            "id": everything["run"].get("id", ""),
+            "total": len(run) + (skipped or 0),
+            "applied": sum(a["status"] == "Applied" for a in run),
+            "left": sum(a["status"] in ("Queued", "Filling") for a in run),
+            "counts": counts,
+        },
         "sent": [job_id(row) for row in open_jobs(folder) + open_jobs(folder, "selected.csv") if job_keys(row) & done],
     }
 
@@ -695,17 +815,28 @@ def data(name):
         "jobs": [{**j, "id": job_id(j), "area": area(j["location"]), "selected": bool(job_keys(j) & selected)} for j in open_jobs(folder)],
         "selected": [{**j, "selected": True, "resume": resume_state(folder, j)} for j in open_jobs(folder, "selected.csv")],
         "applied": [{**j, "area": area(j["location"]), "resume": resume_state(folder, j)} for j in rows(folder / "applied.csv")],
-        "dismissed": [{**j, "id": job_id(j), "area": area(j["location"])} for j in rows(folder / "not_interested.csv")], "failed": rows(folder / "failed.csv"),
-        "titles": [t for t in lines(folder / "jobs.txt") if not t.startswith("-")], "sources": lines(folder / "links.txt"), "roles": lines(folder / "jobs.txt"),
+        "dismissed": [{**j, "id": job_id(j), "area": area(j["location"])} for j in rows(folder / "not_interested.csv")],
+        "failed": rows(folder / "failed.csv"),
+        "titles": [t for t in lines(folder / "jobs.txt") if not t.startswith("-")],
+        "sources": lines(folder / "links.txt"),
+        "roles": lines(folder / "jobs.txt"),
         "state": "scanning" if scanning == folder else "queued" if waiting else "waiting" if following else "stopped",
-        "activity": log[-1][9:].strip() if log else "", "missing": missing(folder),
-        "last": s["last"] or (history[-1]["started"] if history else ""), "next": following.strftime(CLOCK) if following else "",
-        "history": history[:-21:-1], "name": person["name"], "location": LOCATION, "hours": s["hours"], "filters": s["filters"],
-        "one_resume": s["one_resume"], "shared": {key: text for key, text in made_text(folder, "all").items() if key in ("name", "date")},
+        "activity": log[-1][9:].strip() if log else "",
+        "missing": missing(folder),
+        "last": s["last"] or (history[-1]["started"] if history else ""),
+        "next": following.strftime(CLOCK) if following else "",
+        "history": history[:-21:-1],
+        "name": person["name"],
+        "location": LOCATION,
+        "hours": s["hours"],
+        "filters": s["filters"],
+        "one_resume": s["one_resume"],
+        "shared": {key: text for key, text in made_text(folder, "all").items() if key in ("name", "date")},
     }
 
 
 # ---------- web server ----------
+
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 30
@@ -741,9 +872,20 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/":
             self.reply(PAGE.replace("THEME", THEME, 1).replace("COLORS", COLORS, 1)) if self.user else self.login_page()
         elif self.path == "/data":
-            self.reply(json.dumps({**data(self.profile), **self.people(), "apply": apply_data(PROFILES / users()[self.profile]["folder"]) if self.profile == self.user else None}), "application/json") if self.user else self.send_error(403)
+            self.reply(
+                json.dumps(
+                    {
+                        **data(self.profile),
+                        **self.people(),
+                        "apply": apply_data(PROFILES / users()[self.profile]["folder"]) if self.profile == self.user else None,
+                    }
+                ),
+                "application/json",
+            ) if self.user else self.send_error(403)
         elif self.path == "/resume-to-word.html":
-            self.reply(read(HERE / "resume-to-word.html").replace("</body>", IN_JOB.replace("COLORS", COLORS) + "</body>"), frame="SAMEORIGIN") if self.user else self.send_error(403)
+            self.reply(
+                read(HERE / "resume-to-word.html").replace("</body>", IN_JOB.replace("COLORS", COLORS) + "</body>"), frame="SAMEORIGIN"
+            ) if self.user else self.send_error(403)
         elif self.path in ("/resume", "/made.docx", "/made.pdf"):
             self.send_resume() if self.user else self.send_error(403)
         elif self.path == "/live" and self.user and self.profile == self.user:
@@ -786,7 +928,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         size = self.headers.get("Content-Length", "")
         # The page that asks must be this dashboard itself, so other websites cannot change anything here.
-        if not self.start() or self.headers.get("Origin") not in (f"http://{self.host}", f"https://{self.host}") or not size.isdecimal() or int(size) > (8_000_000 if self.path == "/apply-resume" and self.user else 1_000_000):
+        if (
+            not self.start()
+            or self.headers.get("Origin") not in (f"http://{self.host}", f"https://{self.host}")
+            or not size.isdecimal()
+            or int(size) > (8_000_000 if self.path == "/apply-resume" and self.user else 1_000_000)
+        ):
             return self.send_error(403)
         body = self.rfile.read(int(size)).decode("utf-8", "replace")
         if self.path == "/login":
@@ -829,7 +976,9 @@ class Handler(BaseHTTPRequestHandler):
             if tried and ask["state"] == "Applied" and tried["status"] != "Applied":
                 change_application(folder, job, by_hand=tried["status"], status="Applied", questions=[])
             elif tried and tried.get("by_hand") and ask["state"] != "Applied":
-                change_application(folder, job, status="Failed" if tried["by_hand"] in ("Queued", "Filling", "Waiting for answer") else tried["by_hand"], by_hand="")
+                change_application(
+                    folder, job, status="Failed" if tried["by_hand"] in ("Queued", "Filling", "Waiting for answer") else tried["by_hand"], by_hand=""
+                )
             return {"error": ""}
         if self.path == "/select":
             return {"error": "" if mark(folder, ask["link"], "Selected" if ask["on"] else "", "selected.csv") else "This job is no longer in the list."}
@@ -873,7 +1022,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/password":
             return {"error": change_password(self.user, ask["old"], ask["new"], self.token, self.on_this_pc) or ""}
         if self.path == "/add-profile":
-            return {"error": (add_profile(ask["name"].strip(), ask["password"]) or "") if users()[self.user]["owner"] and self.profile == self.user else "Only the owner can do that."}
+            return {
+                "error": (add_profile(ask["name"].strip(), ask["password"]) or "")
+                if users()[self.user]["owner"] and self.profile == self.user
+                else "Only the owner can do that."
+            }
         if self.path == "/scan":
             with save_lock:
                 if missing(folder):
@@ -885,10 +1038,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def change_applying(self, folder, ask):
         """Returns an error message, or an empty text."""
+
         def text(value, longest=5000):
             if not isinstance(value, str) or len(value) > longest:
                 raise ValueError
             return value.strip()
+
         with save_lock:
             s = apply_settings(folder)
             if self.path == "/apply-start":
@@ -903,7 +1058,9 @@ class Handler(BaseHTTPRequestHandler):
                 store(folder, "settings", {**s, "test": ask["on"]})
             elif self.path == "/apply-details":
                 new = {key: text(ask[key]) for key in TEXT_DETAILS}
-                new |= {name: [entry for e in ask[name][:30] if any((entry := {key: text(e[key]) for key in keys}).values())] for name, keys in LIST_DETAILS.items()}
+                new |= {
+                    name: [entry for e in ask[name][:30] if any((entry := {key: text(e[key]) for key in keys}).values())] for name, keys in LIST_DETAILS.items()
+                }
                 store(folder, "details", new)
                 go_on(folder)
             elif self.path == "/apply-answer":
@@ -913,7 +1070,10 @@ class Handler(BaseHTTPRequestHandler):
                     allowed = ["Yes", "No"] if question["kind"] == "box" else question["options"]
                     if not answer or allowed and not set([answer] if isinstance(answer, str) else answer) <= set(allowed):
                         return "Answer every question first."
-                    answers[question["general"] if given["all"] and question["general"] else question["key"]] = {"question": question["question"], "answer": answer}
+                    answers[question["general"] if given["all"] and question["general"] else question["key"]] = {
+                        "question": question["question"],
+                        "answer": answer,
+                    }
                 store(folder, "answers", answers)
                 go_on(folder)
             elif self.path == "/apply-seen":
@@ -921,7 +1081,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/apply-forget":
                 store(folder, "answers", {key: a for key, a in load(folder, "answers").items() if key != ask["key"]})
             elif self.path == "/apply-resume":
-                name, file, job = text(ask["name"], 80), re.sub(r'[^\w .()-]', "_", text(ask["file"], 150)), text(ask.get("job", ""), 40)
+                name, file, job = text(ask["name"], 80), re.sub(r"[^\w .()-]", "_", text(ask["file"], 150)), text(ask.get("job", ""), 40)
                 content, ending = base64.b64decode(ask["content"], validate=True), Path(file).suffix.lower()
                 if job:
                     row = next((row for row in open_jobs(folder, "selected.csv") if job_id(row) == job), None)
@@ -966,8 +1126,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", kind + ("" if file else "; charset=utf-8"))
         if file:
-            plain = re.sub(r'[^\w .()-]', "_", file.encode("ascii", "ignore").decode())
-            self.send_header("Content-Disposition", f"{'inline' if file.endswith(('.pdf', '.png', '.jpg')) else 'attachment'}; filename=\"{plain}\"; filename*=UTF-8''{quote(file)}")
+            plain = re.sub(r"[^\w .()-]", "_", file.encode("ascii", "ignore").decode())
+            self.send_header(
+                "Content-Disposition",
+                f"{'inline' if file.endswith(('.pdf', '.png', '.jpg')) else 'attachment'}; filename=\"{plain}\"; filename*=UTF-8''{quote(file)}",
+            )
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", frame)
@@ -1038,7 +1201,9 @@ COLORS = """:root { --page:#edf2f2; --surface:#fff; --ink:#10252c; --muted:#5468
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation:none !important; transition:none !important; } }
 """
 
-THEME = "<script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>"
+THEME = (
+    "<script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>"
+)
 
 LOGIN = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Job scanner</title>

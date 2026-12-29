@@ -1,4 +1,5 @@
 """Shared tools. Every test gets its own temporary profiles folder, made-up people, and web pages that exist only on this computer."""
+
 import http.client
 import json
 import socket
@@ -51,6 +52,7 @@ def profiles(tmp_path, monkeypatch, people):
 
 class Client:
     """A browser without a page: sends requests to the dashboard and keeps the login cookie."""
+
     def __init__(self, port):
         self.port, self.cookie = port, ""
         self.home = f"http://127.0.0.1:{port}"
@@ -150,7 +152,9 @@ class FakePages(BaseHTTPRequestHandler):
         self.server.opened.append(self.path)
         name = self.path.partition("?")[0].split("/")
         if name[1] == "login-page":
-            self.answer("<title>Sign in</title><form><label>Email<input name=email></label><label>Password<input type=password></label><button>Sign in</button></form>")
+            self.answer(
+                "<title>Sign in</title><form><label>Email<input name=email></label><label>Password<input type=password></label><button>Sign in</button></form>"
+            )
         else:
             self.answer(PAGES.get(name[2], "") if name[1] == "jobs" else "a frame")
 
@@ -185,13 +189,17 @@ def site():
 
 # ---------- applying ----------
 
+
 class Applicant:
     """Bob, with details and a resume, who applies through the dashboard like on the page."""
+
     def __init__(self, client, folder, site):
         self.client, self.folder, self.site = client, folder, site
 
     def select(self, *links):
-        rows = [{**dict.fromkeys(dashboard.JOB_FIELDS, ""), "status": "NEW", "company": "Example Inc", "job title": TITLE, "direct link": link} for link in links]
+        rows = [
+            {**dict.fromkeys(dashboard.JOB_FIELDS, ""), "status": "NEW", "company": "Example Inc", "job title": TITLE, "direct link": link} for link in links
+        ]
         scanner.HERE = self.folder
         scanner.write_csv("jobs.csv", scanner.JOB_FIELDS, rows)
         dashboard.cache.clear()  # the dashboard waits a second before it reads a changed file again
@@ -225,7 +233,14 @@ def applicant(client, profiles, site, monkeypatch):
     monkeypatch.setattr(dashboard, "APPLY_PAUSE", 0)
     bob = client()
     assert bob.login("bob")
-    details = {**dict.fromkeys(dashboard.TEXT_DETAILS, ""), "first_name": "Test", "last_name": "Person", "email": "test@example.com", "experience": [], "education": []}
+    details = {
+        **dict.fromkeys(dashboard.TEXT_DETAILS, ""),
+        "first_name": "Test",
+        "last_name": "Person",
+        "email": "test@example.com",
+        "experience": [],
+        "education": [],
+    }
     assert json.loads(bob.post("/apply-details", details).body) == {"error": ""}
     resume = {"name": "Mine", "file": "resume.pdf", "content": "JVBERi0xLjQ="}  # "%PDF-1.4"
     assert json.loads(bob.post("/apply-resume", resume).body) == {"error": ""}
@@ -238,6 +253,7 @@ def launch_offline(playwright):
 
 
 # ---------- private addresses ----------
+
 
 @pytest.fixture
 def private_name():
@@ -262,6 +278,7 @@ def scanner_page():
 
 class Clock:
     """Stands in for the time module of the dashboard, and can be moved forward."""
+
     ahead = 0
 
     def time(self):

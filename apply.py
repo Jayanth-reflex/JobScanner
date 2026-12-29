@@ -1,4 +1,5 @@
 """Fills in the application form of one job. It only uses answers it was given, and stops when something needs the person."""
+
 import re
 import time
 from urllib.parse import urlsplit
@@ -27,56 +28,95 @@ REASONS = {
 NEEDS_YOU = {"CAPTCHA required", "Login or account required", "Site blocked the tool"}
 
 UNSAFE = "http://"  # anyone on the way can read what is sent to such an address
-APPLY = re.compile(r"(quick |easy )?apply( now| here| today| online)?( (for|to) ((this|the) )?(job|position|role|opening))?( now)?|start (your |my )?application|"
-                   r"apply manually|(continue|apply) (as a |as )?guest|(continue|apply) without (an account|signing in|logging in)|i['’]?m interested", re.I)
+APPLY = re.compile(
+    r"(quick |easy )?apply( now| here| today| online)?( (for|to) ((this|the) )?(job|position|role|opening))?( now)?|start (your |my )?application|"
+    r"apply manually|(continue|apply) (as a |as )?guest|(continue|apply) without (an account|signing in|logging in)|i['’]?m interested",
+    re.I,
+)
 NEXT = re.compile(r"next( step| page)?|continue|proceed|save (and|&) (continue|next)|continue to [\w ]+|review( (my |your )?application)?", re.I)
 MAYBE_LAST = re.compile(r"continue|proceed", re.I)  # such a button can also send the form
 STEPS = re.compile(r"\b(?:step|page)\s*(\d+)\s*(?:of|/)\s*(\d+)", re.I)
-SUBMIT = re.compile(r"submit( (my |your |the |this )?(job )?application)?( now)?|(quick )?apply( now)?( (for|to) ((this|the) )?(job|position|role|opening))?|"
-                    r"send( (my |your )?application)?|finish( application)?|complete( (my |your )?application)?|submit (and|&) [\w ]+", re.I)
+SUBMIT = re.compile(
+    r"submit( (my |your |the |this )?(job )?application)?( now)?|(quick )?apply( now)?( (for|to) ((this|the) )?(job|position|role|opening))?|"
+    r"send( (my |your )?application)?|finish( application)?|complete( (my |your )?application)?|submit (and|&) [\w ]+",
+    re.I,
+)
 NO_COOKIES = re.compile(r"(reject|decline|refuse|deny)( all)?( cookies)?|(use )?(only )?(strictly )?(necessary|essential)( cookies)?( only)?", re.I)
-HUMAN_CHECK = re.compile(r"captcha|confirm (that )?you(['’]re| are) (a )?human|verify (that )?you are (a )?human|just a moment|security check|not a robot", re.I)
+HUMAN_CHECK = re.compile(
+    r"captcha|confirm (that )?you(['’]re| are) (a )?human|verify (that )?you are (a )?human|just a moment|security check|not a robot", re.I
+)
 REFUSED = re.compile(r"access denied|unusual traffic|you have been blocked|request (was )?blocked", re.I)
 NEEDS_LOGIN = re.compile(r"(log|sign) ?in (or \w+ [\w ]{0,30})?to (apply|continue)|create an account to (apply|continue)|must (log|sign) ?in", re.I)
-CONFIRMED = re.compile(r"thank(s| you) for (applying|your application|submitting)|application (has been |was |is )?(successfully )?(submitted|received|sent|complete)\b|"
-                       r"(we have|we['’]ve) (successfully )?received your application|you (have )?successfully applied|your application was sent", re.I)
+CONFIRMED = re.compile(
+    r"thank(s| you) for (applying|your application|submitting)|application (has been |was |is )?(successfully )?(submitted|received|sent|complete)\b|"
+    r"(we have|we['’]ve) (successfully )?received your application|you (have )?successfully applied|your application was sent",
+    re.I,
+)
 ALREADY = re.compile(r"you(['’]ve| have)? already (applied|submitted)|already applied (for|to) this", re.I)
-UPLOAD_ERROR = re.compile(r"(upload|file|resume|attachment)[^.\n]{0,40}(fail|error|too large|not supported|invalid|could ?n[o']t)|(failed|unable|could not|couldn['’]t) to? ?upload", re.I)
+UPLOAD_ERROR = re.compile(
+    r"(upload|file|resume|attachment)[^.\n]{0,40}(fail|error|too large|not supported|invalid|could ?n[o']t)|(failed|unable|could not|couldn['’]t) to? ?upload",
+    re.I,
+)
 
 RESUME = re.compile(r"\b(resume|résumé|cv|curriculum)\b", re.I)
 OTHER_FILE = re.compile(r"cover|letter|photo|picture|transcript|portfolio|certificat|licen[cs]e|other|additional", re.I)
 CHOICES = "[role=option], novo-option, .novo-select-list li"
-CONSENT = re.compile(r"\b(agree|consent|certify|acknowledge|attest|declare|accept|privacy|terms|gdpr|sms|text messages?|opt[- ]?in|authorize|true and|signature|understand)\b", re.I)
+CONSENT = re.compile(
+    r"\b(agree|consent|certify|acknowledge|attest|declare|accept|privacy|terms|gdpr|sms|text messages?|opt[- ]?in|authorize|true and|signature|understand)\b",
+    re.I,
+)
 ABOUT_JOB = re.compile(r"\b(why|interest(s|ed)?|motivat\w+|cover letter|this (job|role|position|company)|our (company|team)|with us|join us)\b", re.I)
 LEAVE_EMPTY = re.compile(r"leave (this )?(field )?(blank|empty)|(do|should) not (fill|put|enter|write)", re.I)
 
 # The whole question must match, so "Email" is filled but "Email of your manager" is asked.
-DETAILS = [(key, re.compile(pattern, re.I)) for key, pattern in (
-    ("first_name", r"(legal )?(first|given) name( legal)?"), ("last_name", r"(legal )?(last|family) name( legal)?|surname"),
-    ("name", r"(your )?(full |legal |candidate |applicant )?name|first (and|&) last name|full legal name"),
-    ("email", r"(your |primary )?e ?mail( address)?|confirm (your )?e ?mail( address)?"),
-    ("phone", r"(your |primary |mobile |cell |contact |home )?(phone|telephone|mobile|cell)( ?(number|phone))?( number)?"),
-    ("street", r"(street |home |mailing )?address( line)?( 1)?|street"), ("city", r"(current )?city|town"),
-    ("state", r"(current )?state( province)?( region)?|province"), ("zip", r"zip( ?code)?|postal ?code|zip( code)? postal( code)?|zip or postal code"),
-    ("country", r"country( of residence)?( region)?"), ("location", r"(your |current )?location( city)?|city (and|&)? ?state|where are you (currently )?(located|based)"),
-    ("linkedin", r"(your )?linked ?in( profile)?( url| link)?( url)?"), ("github", r"(your )?git ?hub( profile)?( url| link)?"),
-    ("website", r"(your )?(personal )?(web ?site|portfolio)( url| link)?( portfolio)?"),
-    ("company", r"(current|most recent|present|current or most recent) (company|employer)( name)?"),
-    ("title", r"(current|most recent|present|current or most recent) (job )?(title|position|role)"),
-    ("years", r"(total )?(number of )?years of (total |work |professional |relevant work )?experience"),
-    ("skills", r"(key |your |technical )?skills"), ("notice", r"(what is your )?notice period( days)?"),
-    ("current_pay", r"(what is your )?current (annual )?(salary|pay|compensation|ctc)"),
-    ("expected_pay", r"(what (is|are) your )?(expected|desired) (annual |base )?(salary|pay|compensation|ctc)( expectations?)?|(what are your )?(salary|compensation) expectations?"),
-    ("authorized", r"are you (currently )?(legally )?(authorized|eligible|able) to work (lawfully )?in the (united states|us|u s|usa)( of america)?"
-                   r"( for any employer)?|work authorization"),
-    ("sponsorship", r"(will|do) you (now or in the future |now or in future |currently |ever )?(require|need) (visa )?sponsorship( for (an )?employment visa status)?"
-                    r"( now or in the future)?( to work in the (united states|us|usa|u s))?( now or in the future)?( e g h 1b( visa( status)?)?)?"),
-)]
+DETAILS = [
+    (key, re.compile(pattern, re.I))
+    for key, pattern in (
+        ("first_name", r"(legal )?(first|given) name( legal)?"),
+        ("last_name", r"(legal )?(last|family) name( legal)?|surname"),
+        ("name", r"(your )?(full |legal |candidate |applicant )?name|first (and|&) last name|full legal name"),
+        ("email", r"(your |primary )?e ?mail( address)?|confirm (your )?e ?mail( address)?"),
+        ("phone", r"(your |primary |mobile |cell |contact |home )?(phone|telephone|mobile|cell)( ?(number|phone))?( number)?"),
+        ("street", r"(street |home |mailing )?address( line)?( 1)?|street"),
+        ("city", r"(current )?city|town"),
+        ("state", r"(current )?state( province)?( region)?|province"),
+        ("zip", r"zip( ?code)?|postal ?code|zip( code)? postal( code)?|zip or postal code"),
+        ("country", r"country( of residence)?( region)?"),
+        ("location", r"(your |current )?location( city)?|city (and|&)? ?state|where are you (currently )?(located|based)"),
+        ("linkedin", r"(your )?linked ?in( profile)?( url| link)?( url)?"),
+        ("github", r"(your )?git ?hub( profile)?( url| link)?"),
+        ("website", r"(your )?(personal )?(web ?site|portfolio)( url| link)?( portfolio)?"),
+        ("company", r"(current|most recent|present|current or most recent) (company|employer)( name)?"),
+        ("title", r"(current|most recent|present|current or most recent) (job )?(title|position|role)"),
+        ("years", r"(total )?(number of )?years of (total |work |professional |relevant work )?experience"),
+        ("skills", r"(key |your |technical )?skills"),
+        ("notice", r"(what is your )?notice period( days)?"),
+        ("current_pay", r"(what is your )?current (annual )?(salary|pay|compensation|ctc)"),
+        (
+            "expected_pay",
+            r"(what (is|are) your )?(expected|desired) (annual |base )?(salary|pay|compensation|ctc)( expectations?)?|(what are your )?(salary|compensation) expectations?",
+        ),
+        (
+            "authorized",
+            r"are you (currently )?(legally )?(authorized|eligible|able) to work (lawfully )?in the (united states|us|u s|usa)( of america)?"
+            r"( for any employer)?|work authorization",
+        ),
+        (
+            "sponsorship",
+            r"(will|do) you (now or in the future |now or in future |currently |ever )?(require|need) (visa )?sponsorship( for (an )?employment visa status)?"
+            r"( now or in the future)?( to work in the (united states|us|usa|u s))?( now or in the future)?( e g h 1b( visa( status)?)?)?",
+        ),
+    )
+]
 # The nth time one of these is asked, the nth job or school is meant.
-LISTS = [("experience", "company", r"company|employer|company name|employer name"), ("experience", "title", r"job title|position title"),
-         ("experience", "what", r"(job|role) description|responsibilities"), ("education", "school", r"(school|university|college|institution)( name)?|school or university"),
-         ("education", "degree", r"degree( type)?|level of education|highest (level of )?(degree|education)( completed)?"),
-         ("education", "field", r"(field of study|major|discipline|area of study)")]
+LISTS = [
+    ("experience", "company", r"company|employer|company name|employer name"),
+    ("experience", "title", r"job title|position title"),
+    ("experience", "what", r"(job|role) description|responsibilities"),
+    ("education", "school", r"(school|university|college|institution)( name)?|school or university"),
+    ("education", "degree", r"degree( type)?|level of education|highest (level of )?(degree|education)( completed)?"),
+    ("education", "field", r"(field of study|major|discipline|area of study)"),
+]
 LISTS = [(group, key, re.compile(pattern, re.I)) for group, key, pattern in LISTS]
 
 READ_FORM = r"""([mark, first, submit]) => {
@@ -177,6 +217,7 @@ READ_FORM = r"""([mark, first, submit]) => {
 
 class Halt(Exception):
     """The application stops here, before anything was submitted."""
+
     def __init__(self, reason, detail="", questions=()):
         super().__init__(reason)
         self.reason, self.detail, self.questions = reason, detail, list(questions)
@@ -209,6 +250,7 @@ class Application:
     """One job. person: the details, answers: saved answers, resume: list of files (PDF and Word), note: tells what happens now,
     check: raises Halt when the person clicked Stop, claim: called right before the form is sent,
     watch: takes a function that makes a small picture, and returns whether somebody is watching."""
+
     def __init__(self, job, person, answers, resume, test, note, check, claim, watch=lambda take: False):
         self.job, self.person, self.answers, self.resume, self.test = job, person, answers, resume, test
         self.note, self.claim, self.watch, self.shown = note, claim, watch, 0
@@ -278,7 +320,18 @@ class Application:
             if form["form"] and right_job:
                 self.look_out(form)
                 return
-            button = next(((f, b) for f, b in form["all_buttons"] if APPLY.fullmatch(b["text"]) and (b["id"], self.page.url) not in self.tried and not b["href"].startswith("mailto:")), None) if right_job else None
+            button = (
+                next(
+                    (
+                        (f, b)
+                        for f, b in form["all_buttons"]
+                        if APPLY.fullmatch(b["text"]) and (b["id"], self.page.url) not in self.tried and not b["href"].startswith("mailto:")
+                    ),
+                    None,
+                )
+                if right_job
+                else None
+            )
             if button and clicked < 4:
                 self.look_out({**form, "form": True})
                 clicked += 1
@@ -378,9 +431,17 @@ class Application:
 
     def question(self, field, name):
         general, own = self.keys(field)
-        return {"key": own, "general": general if own != general else "", "question": shown_label(field["label"]), "detail": name,
-                "kind": {"combo": "one" if field["options"] else "text"}.get(field["kind"], field["kind"]), "options": [o["text"] for o in field["options"]],
-                "long": field.get("long", False), "max": field["max"], "type": field["type"] if field["type"] in ("date", "month", "number", "email", "tel", "url") else "text"}
+        return {
+            "key": own,
+            "general": general if own != general else "",
+            "question": shown_label(field["label"]),
+            "detail": name,
+            "kind": {"combo": "one" if field["options"] else "text"}.get(field["kind"], field["kind"]),
+            "options": [o["text"] for o in field["options"]],
+            "long": field.get("long", False),
+            "max": field["max"],
+            "type": field["type"] if field["type"] in ("date", "month", "number", "email", "tel", "url") else "text",
+        }
 
     # ---------- filling ----------
 
@@ -446,8 +507,17 @@ class Application:
         field = places[0]
         accept = field["accept"].lower()
         kinds = [k.strip() for k in accept.split(",")]
-        file = next((f for f in self.resume if not accept or "*" in accept or f.suffix.lower() in kinds or
-                     {".pdf": "application/pdf", ".docx": "wordprocessingml", ".doc": "application/msword"}[f.suffix.lower()] in accept), None)
+        file = next(
+            (
+                f
+                for f in self.resume
+                if not accept
+                or "*" in accept
+                or f.suffix.lower() in kinds
+                or {".pdf": "application/pdf", ".docx": "wordprocessingml", ".doc": "application/msword"}[f.suffix.lower()] in accept
+            ),
+            None,
+        )
         if not file:
             raise Halt("Resume upload failed", f"The site only takes these files: {field['accept']}")
         self.note("Uploading the resume")
@@ -470,8 +540,15 @@ class Application:
         try:
             self.at(frame, field["id"]).click()
             self.page.wait_for_timeout(700)
-            field["options"] = [{"text": t} for t in dict.fromkeys(frame.evaluate("""() => [...document.querySelectorAll('CHOICES')].filter(e => e.offsetParent)
-                .map(e => e.innerText.replace(/\\s+/g, ' ').trim()).filter(Boolean).slice(0, 300)""".replace("CHOICES", CHOICES)))]
+            field["options"] = [
+                {"text": t}
+                for t in dict.fromkeys(
+                    frame.evaluate(
+                        """() => [...document.querySelectorAll('CHOICES')].filter(e => e.offsetParent)
+                .map(e => e.innerText.replace(/\\s+/g, ' ').trim()).filter(Boolean).slice(0, 300)""".replace("CHOICES", CHOICES)
+                    )
+                )
+            ]
             self.close_list(frame, field)
         except PlaywrightError:
             pass
@@ -512,7 +589,10 @@ class Application:
             elif field["kind"] == "box":
                 if answer != "Yes":
                     if field["required"]:
-                        raise Halt("Waiting for your consent or answer", f"You did not agree to: {shown_label(field['label'])}. The site needs it. Please apply manually, or remove this saved answer.")
+                        raise Halt(
+                            "Waiting for your consent or answer",
+                            f"You did not agree to: {shown_label(field['label'])}. The site needs it. Please apply manually, or remove this saved answer.",
+                        )
                     self.untick(frame, field)
                     return True
                 good = self.tick(frame, field["options"][0])
@@ -630,7 +710,10 @@ class Application:
             step = STEPS.search(form["all_text"])
             can_send = int(step[1]) >= int(step[2]) if step else MAYBE_LAST.fullmatch(following["text"])
             if self.test and can_send:
-                raise Halt("Test mode, not submitted", f'The page was filled in. The test stops at "{following["text"]}", because that button could send the application.')
+                raise Halt(
+                    "Test mode, not submitted",
+                    f'The page was filled in. The test stops at "{following["text"]}", because that button could send the application.',
+                )
             if can_send:
                 self.claim()
                 self.clicked = True
@@ -654,7 +737,10 @@ class Application:
                 self.look_out(form)
                 wrong = [shown_label(f["label"]) for f in form["fields"] if f["invalid"]] or form.get("errors")
                 if form["form"]:
-                    raise Halt("Form field could not be filled", ("The site does not accept: " + ", ".join(wrong)) if wrong else "The site stays on the same page of the form.")
+                    raise Halt(
+                        "Form field could not be filled",
+                        ("The site does not accept: " + ", ".join(wrong)) if wrong else "The site stays on the same page of the form.",
+                    )
                 self.clicked = True
                 return "Unconfirmed", "The form is gone after the Next button, but the site shows no confirmation."
         raise Halt("Unknown", "The form has more than 12 pages.")
