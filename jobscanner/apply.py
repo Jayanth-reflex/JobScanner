@@ -34,7 +34,6 @@ APPLY = re.compile(
     re.I,
 )
 NEXT = re.compile(r"next( step| page)?|continue|proceed|save (and|&) (continue|next)|continue to [\w ]+|review( (my |your )?application)?", re.I)
-MAYBE_LAST = re.compile(r"continue|proceed", re.I)  # such a button can also send the form
 STEPS = re.compile(r"\b(?:step|page)\s*(\d+)\s*(?:of|/)\s*(\d+)", re.I)
 SUBMIT = re.compile(
     r"submit( (my |your |the |this )?(job )?application)?( now)?|(quick )?apply( now)?( (for|to) ((this|the) )?(job|position|role|opening))?|"
@@ -708,7 +707,7 @@ class Application:
                     raise Halt("Form field could not be filled", f'The button "{stuck}" stays off, so the site still misses something.')
                 raise Halt("Unknown", "No Next or Submit button was found below the form.")
             step = STEPS.search(form["all_text"])
-            can_send = int(step[1]) >= int(step[2]) if step else MAYBE_LAST.fullmatch(following["text"])
+            can_send = int(step[1]) >= int(step[2]) if step else True  # without a step count, any such button can also send the form
             if self.test and can_send:
                 raise Halt(
                     "Test mode, not submitted",
@@ -719,14 +718,15 @@ class Application:
                 self.clicked = True
             else:
                 self.check()
-            old = [f["id"] for f in form["fields"]]
+            old, before = [f["id"] for f in form["fields"]], form["all_text"]
             self.note("Going to the next page of the form")
             self.click(frame, following)
             for _ in range(30):
                 self.page.wait_for_timeout(500)
                 form = self.look()[1]
-                if self.confirmed(form, ""):
-                    return "Applied", self.confirmed(form, "")
+                more = form["form"] and any(b["inForm"] and (SUBMIT.fullmatch(b["text"]) or NEXT.fullmatch(b["text"])) for b in form["buttons"])
+                if can_send and not more and self.confirmed(form, before):
+                    return "Applied", self.confirmed(form, before)
                 if form["form"] and [f["id"] for f in form["fields"]] != old:
                     if can_send:  # it was only the next page
                         self.claim(False)
@@ -746,8 +746,9 @@ class Application:
         raise Halt("Unknown", "The form has more than 12 pages.")
 
     def confirmed(self, form, old):
-        found = CONFIRMED.search(form["all_text"])
-        return f'The site says: "{found.group(0)}"' if found and found.group(0) not in old else ""
+        """What the site says after sending. Text that was there before does not count."""
+        found = next((m.group(0) for m in CONFIRMED.finditer(form["all_text"]) if m.group(0) not in old), "")
+        return f'The site says: "{found}"' if found else ""
 
     def send(self, frame, button, form):
         old, requests = form["all_text"], []

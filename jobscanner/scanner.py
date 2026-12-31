@@ -1028,6 +1028,9 @@ def scan(location):
     for task, source in tasks.items():
         if task.exception():
             fail(source, "", first_line(task.exception()))
+            for key, row in previous.items():  # the scan of this site broke off, so its unchecked jobs may still be open
+                if row["source link"] == source and key not in confirmed and checked.get(key, "not checked yet") == "not checked yet":
+                    confirmed[key] = {**row, "status": "SEEN"}
 
     write_csv("jobs.csv", JOB_FIELDS, confirmed.values())
     found = list(confirmed.values())
