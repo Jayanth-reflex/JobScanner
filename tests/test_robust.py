@@ -1,51 +1,13 @@
 """What happens when a file is damaged, a scan gets stuck, or a result cannot be saved."""
 
-import contextlib
 import json
-import threading
 import time
 import zipfile
 
 import pytest
+from conftest import wait_for
 
 from jobscanner import accounts, applying, backup, job_resumes, scans, storage
-
-
-def wait_for(what, seconds=10):
-    end = time.time() + seconds
-    while not what() and time.time() < end:
-        time.sleep(0.05)
-    assert what()
-
-
-@pytest.fixture
-def run_loop(monkeypatch):
-    """Runs an endless loop of the dashboard, and ends it with the test, so that it never works on the profiles of the next test."""
-    over, threads = threading.Event(), []
-
-    class Time:
-        time = staticmethod(time.time)
-
-        @staticmethod
-        def sleep(seconds):
-            if over.wait(min(seconds, 0.2)):
-                raise SystemExit
-
-    def run(module, loop):
-        monkeypatch.setattr(module, "time", Time)
-
-        def until_over():
-            with contextlib.suppress(SystemExit):
-                loop()
-
-        threads.append(threading.Thread(target=until_over, daemon=True))
-        threads[-1].start()
-
-    yield run
-    over.set()
-    for thread in threads:
-        thread.join(5)
-        assert not thread.is_alive()
 
 
 def damage(file):

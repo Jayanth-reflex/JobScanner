@@ -9,7 +9,7 @@ from conftest import PASSWORDS, PROJECT
 from jobscanner import accounts, applying, jobs, scanner, storage
 
 # Every address of the dashboard. test_every_address_is_in_these_lists fails when a new one is missing here.
-READ = ["/data", "/resume", "/made.docx", "/made.pdf", "/live", "/apply-file", "/own-resume"]
+READ = ["/data", "/resume", "/made.docx", "/made.pdf", "/live", "/apply-file", "/own-resume", "/lists.csv"]
 CHANGE = [
     "/list",
     "/mark",
@@ -24,6 +24,10 @@ CHANGE = [
     "/add-profile",
     "/scan",
     "/stop-scan",
+    "/track",
+    "/alerts",
+    "/pause-profile",
+    "/delete-profile",
 ]
 CHANGE_APPLY = [
     "/apply-start",
@@ -68,6 +72,9 @@ BODY = {
     "key": "why",
     "content": "JVBERi0xLjQ=",
     "id": UPLOAD,
+    "note": "intruder",
+    "follow_up": "",
+    "again": "intruder",
 }
 
 

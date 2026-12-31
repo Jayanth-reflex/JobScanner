@@ -58,14 +58,14 @@ def test_a_new_profile_needs_a_password_of_10_characters():
 
 
 def test_the_welcome_window_shows_once_and_only_with_its_setting(profiles, client):
-    storage.change_settings(profiles / "folder-bob", {"welcome": True})
+    storage.change_settings(profiles / "folder-bob", {"welcome": ["Hello", "Bob"]})
     ann, bob = client(), client()
     assert ann.login("ann") and bob.login("bob")
     answers = [
         json.loads(ask.body)["show"]
         for ask in (ann.post("/welcome", {}), ann.post("/welcome?profile=bob", {}), bob.post("/welcome", {}), bob.post("/welcome", {}))
     ]
-    assert answers == [False, False, True, False]
+    assert answers == [[], [], ["Hello", "Bob"], []]
 
 
 def test_years_without_the_word_experience():

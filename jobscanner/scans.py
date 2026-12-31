@@ -7,7 +7,10 @@ import tempfile
 import time
 from datetime import datetime, timedelta
 
+from jobscanner import storage
+from jobscanner.alerts import alert
 from jobscanner.applying import drop_old_pictures
+from jobscanner.jobs import new_jobs
 from jobscanner.storage import HERE, change_settings, for_everyone, lines, log, report, save_lock, settings
 
 HOURS = (0, 4, 8, 12, 24)  # 0 means: scan only when asked
@@ -91,6 +94,11 @@ def run_scans():
             if problem := run_scan(scanning):
                 log.warning("Scan of %s: %s", scanning.name, problem)
                 change_settings(scanning, {"problem": problem})
+            storage.cache.pop(scanning / "jobs.csv", None)  # read() waits a second after a change
+            if new := new_jobs(scanning):
+                alert(scanning, "1 new job." if new == 1 else f"{new} new jobs.")
+            elif problem and scanning not in stopped:
+                alert(scanning, "The last scan had a problem. Open the job scanner to see why.")
             drop_old_pictures(scanning, start)
         except Exception as error:  # one person's problem must not stop the scans of the others
             report("Scans", error)

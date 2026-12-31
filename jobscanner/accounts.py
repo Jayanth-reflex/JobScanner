@@ -5,6 +5,7 @@ import hmac
 import json
 import re
 import secrets
+import shutil
 import threading
 import time
 
@@ -31,10 +32,15 @@ def start_session(name):
     return token
 
 
+def may_log_in(session):
+    person = users().get(session["name"], {})
+    return session["salt"] == person.get("salt") and not person.get("paused")
+
+
 def who(token):
-    """The name behind a cookie. A login ends after 24 hours, so a forgotten device does not stay logged in, and when the password changes."""
+    """The name behind a cookie. A login ends after 24 hours, so a forgotten device does not stay logged in, and when the password changes or the profile is paused."""
     session = sessions.get(token)
-    if session and (time.time() - session["time"] > 86400 or session["salt"] != users().get(session["name"], {}).get("salt")):
+    if session and (time.time() - session["time"] > 86400 or not may_log_in(session)):
         sessions.pop(token, None)
         return None
     return session and session["name"]
@@ -77,6 +83,8 @@ def log_in(name, password, address):
                     wrong[key].remove(now)
                 if not wrong.get(key):
                     wrong.pop(key, None)
+        if person.get("paused"):
+            return "This profile is paused. Ask the owner."
         log.info("Login: %s from %s", known, address or "the web")
         return
     log.warning("Wrong password: %s from %s", known, address or "the web")
@@ -119,10 +127,40 @@ def add_profile(name, password):
     log.info("Profile added: %s", name)
 
 
-def first_welcome(folder):
-    """True once, for a profile with "welcome" in its settings.json: the flag is saved before the welcome pop-up shows."""
+def another_person(name):
+    """The profile that the owner wants to pause or delete. Never an owner, so there is always someone who can undo it."""
+    person = users().get(name.lower())
+    return person if person and not person["owner"] else None
+
+
+def pause_profile(name, on):
+    """A paused person cannot log in, and nothing runs for them. Their data stays."""
     with save_lock:
-        if not settings(folder).get("welcome") or settings(folder).get("welcome_seen"):
-            return False
+        people = users()
+        people[name.lower()]["paused"] = on
+        save(storage.USERS, json.dumps(people, indent=1))
+    log.info("Profile %s: %s", "paused" if on else "goes on", people[name.lower()]["name"])
+
+
+def delete_profile(name):
+    """Returns an error message, or an empty text. The caller makes a backup first."""
+    with save_lock:
+        people = users()
+        person = people.pop(name.lower())
+        folder = storage.PROFILES / person["folder"]
+        save(storage.USERS, json.dumps(people, indent=1))
+        for file in [file for file in storage.cache if folder in file.parents]:
+            storage.cache.pop(file)
+    log.info("Profile deleted: %s", person["name"])
+    shutil.rmtree(folder, ignore_errors=True)
+    return f"The profile is gone, but Windows still holds some of its files. Delete the folder profiles\\{folder.name} by hand." if folder.exists() else ""
+
+
+def first_welcome(folder):
+    """The texts under "welcome" in settings.json, only once: the flag is saved before the welcome pop-up shows."""
+    with save_lock:
+        texts = settings(folder).get("welcome")
+        if not isinstance(texts, list) or not texts or settings(folder).get("welcome_seen"):
+            return []
         change_settings(folder, {"welcome_seen": True})
-        return True
+        return texts

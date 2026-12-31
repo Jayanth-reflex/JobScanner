@@ -27,8 +27,9 @@ What each folder and key file is for. Setup and usage are in [README.md](README.
 | [server.py](jobscanner/server.py) | Web server: login check, addresses, and the security headers. |
 | [page_data.py](jobscanner/page_data.py) | Collects what the page shows for one profile. |
 | [storage.py](jobscanner/storage.py) | Reads and safely writes the files of the profiles. |
+| [alerts.py](jobscanner/alerts.py) | Messages to a phone through ntfy, for people who turned them on. |
 | [backup.py](jobscanner/backup.py) | The daily copy of all profiles. |
-| [accounts.py](jobscanner/accounts.py) | Passwords, logins, lockout and new profiles. |
+| [accounts.py](jobscanner/accounts.py) | Passwords, logins, lockout, and adding, pausing and deleting profiles. |
 | [jobs.py](jobscanner/jobs.py) | Links, roles, and the open, selected, applied and dismissed jobs. |
 | [scans.py](jobscanner/scans.py) | Decides whose scan runs when, and starts it. |
 | [scanner.py](jobscanner/scanner.py) | The scan itself: reads job sites, matches titles, checks each link. Also has the browser that blocks private addresses. |
@@ -57,6 +58,7 @@ What each folder and key file is for. Setup and usage are in [README.md](README.
 | [test_apply.py](tests/test_apply.py) | When an application is sent, and when it is not. |
 | [test_filters.py](tests/test_filters.py) | Which jobs the scanner keeps. |
 | [test_scan.py](tests/test_scan.py) | A whole scan of a made-up career site. |
+| [test_daily.py](tests/test_daily.py) | Pay, copies of a job, Excel list, tracking, alerts, and pausing a profile. |
 | [test_robust.py](tests/test_robust.py) | Damaged files, backups, stuck scans and logins. |
 | [test_known_bugs.py](tests/test_known_bugs.py) | Bugs that were fixed and must stay fixed. |
 

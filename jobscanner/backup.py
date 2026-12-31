@@ -11,11 +11,11 @@ from jobscanner.storage import log, report, save_lock
 KEEP = 14  # copies
 
 
-def back_up():
-    """Makes the copy of today, if there is none yet, and removes the oldest ones."""
+def back_up(again=False):
+    """Makes the copy of today, if there is none yet or it is asked for again, and removes the oldest ones."""
     folder = storage.PROFILES.with_name("backups")
     today = folder / f"profiles-{datetime.now():%Y-%m-%d}.zip"
-    if today.exists() or not storage.USERS.exists():
+    if today.exists() and not again or not storage.USERS.exists():
         return
     folder.mkdir(exist_ok=True)
     temp = today.with_suffix(".tmp")

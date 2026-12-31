@@ -1,5 +1,7 @@
 """What the dashboard page shows, as one answer for each profile."""
 
+import csv
+import io
 import re
 from datetime import datetime
 
@@ -7,7 +9,7 @@ from jobscanner import scans, storage
 from jobscanner.apply import REASONS
 from jobscanner.applying import now_applying, resume_choices, sent_keys
 from jobscanner.job_resumes import made_text, resume_state
-from jobscanner.jobs import area, job_id, keys_in, open_jobs
+from jobscanner.jobs import MARKED_FIELDS, area, job_id, keys_in, one_of_each, open_jobs
 from jobscanner.scanner import job_keys
 from jobscanner.scans import CLOCK, LOCATION, asked, missing, next_scan
 from jobscanner.storage import applications, apply_settings, lines, load, read, rows, settings, users
@@ -29,6 +31,7 @@ def apply_data(folder):
     choices = resume_choices(folder)
     default = s["default"] if any(c["id"] == s["default"] for c in choices) else ""
     return {
+        "alerts": settings(folder)["alerts"],
         "test": s["test"],
         "resumes": choices,
         "default": default,
@@ -60,6 +63,22 @@ def apply_data(folder):
     }
 
 
+def lists_csv(folder):
+    """All jobs of a person as one table, for Excel."""
+    text = io.StringIO()
+    writer = csv.DictWriter(text, ["list", *MARKED_FIELDS], extrasaction="ignore")
+    writer.writeheader()
+    for name, found in (
+        ("Open", open_jobs(folder)),
+        ("Selected", open_jobs(folder, "selected.csv")),
+        ("Applied or closed", rows(folder / "applied.csv")),
+        ("Not interested", rows(folder / "not_interested.csv")),
+    ):
+        for row in found:  # Excel would run a text that starts like a formula
+            writer.writerow({"list": name, **{key: "'" + value if value and value[0] in "=+-@\t\r" else value for key, value in row.items() if key}})
+    return text.getvalue().encode("utf-8-sig")
+
+
 def data(name):
     person = users()[name]
     folder = storage.PROFILES / person["folder"]
@@ -76,7 +95,9 @@ def data(name):
     waiting = folder in asked or following and following <= datetime.now()
     selected = keys_in(folder / "selected.csv")
     return {
-        "jobs": [{**j, "id": job_id(j), "area": area(j["location"]), "selected": bool(job_keys(j) & selected)} for j in open_jobs(folder)],
+        "jobs": list(
+            one_of_each(folder, [{**j, "id": job_id(j), "area": area(j["location"]), "selected": bool(job_keys(j) & selected)} for j in open_jobs(folder)])
+        ),
         "selected": [{**j, "selected": True, "resume": resume_state(folder, j)} for j in open_jobs(folder, "selected.csv")],
         "applied": [{**j, "area": area(j["location"]), "resume": resume_state(folder, j)} for j in rows(folder / "applied.csv")],
         "dismissed": [{**j, "id": job_id(j), "area": area(j["location"])} for j in rows(folder / "not_interested.csv")],
