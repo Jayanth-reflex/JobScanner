@@ -11,6 +11,8 @@ from playwright.sync_api import Error
 from jobscanner import scanner
 
 TEXT = "<p>Responsibilities: monitor. Requirements: 3+ years of experience. Skills: SIEM.</p>" + "<p>We work on interesting things with a kind team.</p>" * 12
+DATA = """<script type="application/ld+json">{"@type": "JobPosting", "title": "x", "datePosted": "2026-1-5T10:00",
+"baseSalary": {"currency": "USD", "value": {"minValue": 100000, "maxValue": 120000, "unitText": "YEAR"}}}</script>"""
 TITLES = {"100001": "Security Analyst", "100002": "Senior Security Analyst", "100003": "Chef", "100004": "Security Analyst II"}
 LISTS = {"/careers": ["100001", "100003"], "/careers?page=2": ["100002", "100004"], "/small": ["100001", "100002"]}
 
@@ -26,7 +28,7 @@ class CareerPages(BaseHTTPRequestHandler):
         elif job in self.server.closed:
             code, page = 404, "gone"
         else:
-            page = f"<title>{TITLES.get(job, '')}</title><h1>{TITLES.get(job, '')}</h1>{TEXT}<button>Apply now</button>"
+            page = f"<title>{TITLES.get(job, '')}</title><h1>{TITLES.get(job, '')}</h1>{DATA}{TEXT}<button>Apply now</button>"
         content = page.encode()
         self.send_response(code)
         self.send_header("Content-Type", "text/html")
@@ -66,6 +68,7 @@ def test_a_scan_reads_all_pages_and_drops_closed_jobs(career_site, tmp_path):
         ("Senior Security Analyst", "NEW", "3"),
         ("Security Analyst II", "NEW", "3"),
     }
+    assert {(j["posted"], j["pay"]) for j in saved(tmp_path)} == {("2026-01-05", "$100,000 - $120,000 a year")}
     career_site.closed.add("100002")
     scanner.scan("US")
     assert {(j["job title"], j["status"]) for j in saved(tmp_path)} == {("Security Analyst", "SEEN"), ("Security Analyst II", "SEEN")}

@@ -21,13 +21,28 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).parent.parent
-JOB_FIELDS = ["status", "matched title", "company", "job title", "location", "direct link", "source link", "date checked", "years", "requires", "sponsorship"]
+JOB_FIELDS = [
+    "status",
+    "matched title",
+    "company",
+    "job title",
+    "location",
+    "direct link",
+    "source link",
+    "date checked",
+    "years",
+    "requires",
+    "sponsorship",
+    "posted",
+    "pay",
+]
 FAILED_FIELDS = ["source link", "job link", "reason"]
 MAX_PAGES = 1000
 CHECK_GAP = 6  # seconds between job pages, so sites don't answer "too many requests"
 PAGE_GAP = 2  # seconds between pages of a list
 SITE_MINUTES = 15  # longest time to read one site's list
 SITES_AT_ONCE = 4
+KEEP_SCANS = 20  # in scanner.log
 log = logging.getLogger("scanner")
 
 STATES = dict(
@@ -64,7 +79,7 @@ ABROAD = {
 }
 STATE = "US|" + "|".join(STATES)
 ABROAD = re.compile(
-    "|".join(rf"\b(?:{cities})\b(?:,\s*(?!(?:{STATE})\b)[\w .'-]+)?[,\s(-]+(?:{code})\b|^(?:{code})\s*-\s*(?:{cities})\b" for code, cities in ABROAD.items())
+    "|".join(rf"\b(?:{cities})\b(?:,\s*(?!(?:{STATE})\b)[\w .'-]+)?[,\s(-]+(?:{code})\b|^(?:{code})\s*[-,]\s*(?:{cities})\b" for code, cities in ABROAD.items())
     # "Regina, SK, CA": a region that is not a US state, and then a country
     + rf"|[\w .'-]+,\s*(?!(?:{STATE})\b)[A-Z]{{2}},\s*(?:CA|DE|IN|IL|GA|MA|CO|AR|ID|PA)\s*(?=$|[;|])"
 )
@@ -231,6 +246,10 @@ const visit = x => {
       const a = l.address || {};
       return typeof a === 'string' ? a : [a.addressLocality, a.addressRegion, (a.addressCountry || {}).name || a.addressCountry].filter(Boolean).join(', ');
     }).join('; ');
+    const d = String(x.datePosted || '').match(/^(\d{4})-?(\d{1,2})-?(\d{1,2})/);
+    post.posted = d ? [d[1], d[2].padStart(2, 0), d[3].padStart(2, 0)].join('-') : '';
+    const pay = x.baseSalary || {}, value = typeof pay.value === 'object' ? pay.value || {} : {minValue: pay.value};
+    post.pay = [value.minValue || value.value, value.maxValue, value.unitText || pay.unitText, pay.currency || value.currency].map(v => String(v ?? ''));
   }
   visit(x['@graph']);
 };
@@ -272,6 +291,8 @@ return {
   company: post.company || (site ? site.content : ''),
   location: post.location || '',
   closed: post.closed || '',
+  posted: post.posted || '',
+  pay: post.pay || '',
 };
 }"""
 )
@@ -535,6 +556,35 @@ def sponsorship(text):
     return "No" if "No" in said else "Yes" if said else "Not stated"
 
 
+PAY = re.compile(
+    r"\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?(\s*(?:-|–|—|to|and)\s*\$?\s?\d[\d,]*(?:\.\d+)?\s?(?:k\b)?)?(?:\s*USD)?"
+    r"(\s*(?:(?:per|an?|/)\s*(?:hour|hr|year|yr|annum)\b|hourly|annually|yearly))?",
+    re.I,
+)
+NOT_PAY = re.compile(r"revenue|sales|budget|assets|fund|valu|insur|coverage|401|reimburs|million|billion", re.I)
+
+
+def pay_of(said, text):
+    """The pay as the job page states it for search engines, or else in its text. Empty when it is not clear."""
+    if said and said[3].upper() in ("USD", ""):
+        try:
+            amounts = [f"${float(n):,.2f}".removesuffix(".00") for n in dict.fromkeys(said[:2]) if n and float(n) > 1]
+        except ValueError:
+            amounts = []
+        unit = {"HOUR": " an hour", "YEAR": " a year"}.get(said[2].upper().removesuffix("LY"))
+        if amounts and unit:
+            return " - ".join(amounts) + unit
+    for line in text.splitlines():
+        if NOT_PAY.search(line) or not re.search(r"salary|pay\b|compensation|\brate|\bbase\b|hour|\bhr\b|year|annual", line, re.I):
+            continue
+        for m in PAY.finditer(line):
+            amount = float(m[1].replace(",", "")) * (1000 if m[2] or re.search(r"\dk\b", m[3] or "", re.I) else 1)
+            hourly = re.search("hour|hr", m[4] or "", re.I)
+            if (m[3] or m[4]) and (10 <= amount <= 500 if hourly else 15000 <= amount <= 2000000):
+                return re.sub(r"\s+", " ", m[0]).strip()
+    return ""
+
+
 def job_keys(row):
     """Two ways to know a job again: its link, and company|title|job number, which still fits if the site changes the link."""
     link = link_key(row["direct link"])
@@ -548,6 +598,7 @@ BOARDS = {
     "greenhouse": re.compile(r"(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?(?:[^\"'\s]*&)?for=)?([\w-]+)"),
     "lever": re.compile(r"jobs\.lever\.co/([\w.-]+)"),
     "ashby": re.compile(r"jobs\.ashbyhq\.com/([\w.%-]+)"),
+    "workday": re.compile(r"\b([\w-]+\.wd\d+\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?(?!wday/)[\w-]+)"),
 }
 BOARD_API = {
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs",
@@ -564,6 +615,8 @@ def find_board(text):
 
 def read_board(context, board):
     kind, name = board
+    if kind == "workday":
+        return read_workday(context, name)
     response = context.request.get(BOARD_API[kind].format(name), timeout=30000)
     if not response.ok:
         raise RuntimeError(f"{kind} API answered {response.status} for {name}")
@@ -592,6 +645,30 @@ def read_board(context, board):
         }
         for j in data["jobs"]
         if j.get("isListed", True)
+    ]
+
+
+def read_workday(context, name):
+    """Asks the same address as the list on the page itself, which gives 20 jobs at a time."""
+    host, site = name.split("/")[0], name.split("/")[-1]
+    jobs, deadline = {}, time.monotonic() + SITE_MINUTES * 60
+    while time.monotonic() < deadline:
+        ask = {"appliedFacets": {}, "limit": 20, "offset": len(jobs), "searchText": ""}
+        response = context.request.post(f"https://{host}/wday/cxs/{host.split('.')[0]}/{site}/jobs", data=ask, timeout=30000)
+        if not response.ok:
+            raise RuntimeError(f"workday answered {response.status} for {site}")
+        found = {j["externalPath"]: j for j in response.json()["jobPostings"] if j.get("externalPath")}
+        if not found.keys() - jobs.keys():
+            break
+        jobs.update(found)
+        pause(PAGE_GAP)
+    return [
+        {
+            "href": f"https://{name}{path}",
+            "title": j["title"],
+            "location": "" if re.fullmatch(r"\d+ Locations", j.get("locationsText") or "") else j.get("locationsText") or "",  # the job page names them
+        }
+        for path, j in jobs.items()
     ]
 
 
@@ -713,7 +790,11 @@ def read_site(context, source, titles, fail):
     """All jobs on a page, following "Load more", page numbers and iframes."""
     board = find_board(source)
     if board:
-        return read_board(context, board)
+        try:
+            return read_board(context, board)
+        except Exception as error:
+            check_stop()
+            log.warning("  %s. Reading the page instead.", error)
 
     page = context.new_page()
     errors = set()  # refused background requests, which can leave the list empty or short
@@ -734,10 +815,10 @@ def read_site(context, source, titles, fail):
                 u for _, found in in_frames(page, "() => [...document.querySelectorAll('a[href],script[src]')].map(e => e.href || e.src)") for u in found
             )
         )
-        board = find_board(urls)
-        if board:
+        found = find_board(urls)
+        if found and found != board:
             try:
-                return read_board(context, board)
+                return read_board(context, found)
             except Exception as error:
                 log.warning("  %s. Reading the page instead.", error)
 
@@ -854,7 +935,7 @@ def check_job(browser, job, source):
             page.wait_for_timeout(500)
             frames = [d for _, d in in_frames(page, READ_DETAIL)]
             text = "\n".join(d["text"] for d in frames)
-            info = {k: next((d[k] for d in frames if d[k]), "") for k in ("company", "location")}
+            info = {k: next((d[k] for d in frames if d[k]), "") for k in ("company", "location", "posted")}
             if is_listing(page.url, source):
                 reason = "redirected to a home or listing page"
             elif not shows_title(frames, job["title"]):
@@ -878,6 +959,7 @@ def check_job(browser, job, source):
                 info["location"] = info["location"] or place_on_page(frames, job["title"])
                 job_text = job["title"] + "\n" + "\n".join(d["jobText"] for d in frames)
                 (info["years"], info["requires"]), info["sponsorship"] = requirements(job_text), sponsorship(job_text)
+                info["pay"] = pay_of(next((d["pay"] for d in frames if d["pay"]), None), job_text)
                 texts = ["\n".join(d[k] for d in frames) for k in ("mainText", "jobText")]
                 info["text"] = re.sub(r"[^\S\n]+", " ", re.sub(r"\n\s*\n+", "\n\n", texts[len(texts[0]) < 500])).strip()
                 info["location"] = re.sub(r"\[address\w+\],?\s*", "", info["location"])  # an unfilled template on some pages
@@ -1009,6 +1091,8 @@ def scan(location):
                 "years": info["years"],
                 "requires": info["requires"],
                 "sponsorship": info["sponsorship"],
+                "posted": info["posted"],
+                "pay": info["pay"],
             }
             for text in ("company", "job title", "location"):  # Excel would run a text that starts like a formula
                 row[text] = row[text].lstrip("=+-@\t\r\n ")
@@ -1082,6 +1166,15 @@ def scan(location):
 # ---------- schedule ----------
 
 
+def shorten_log(path):
+    """Keeps the last scans in the log, because the dashboard reads the whole file."""
+    if path.exists():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        starts = [m.start() for m in re.finditer(r"^\S+ Scan started$", text, re.M)]
+        if len(starts) >= KEEP_SCANS:
+            path.write_text(text[starts[1 - KEEP_SCANS] :], encoding="utf-8")
+
+
 def main():
     global HERE
     parser = argparse.ArgumentParser(description="Find direct links to matching jobs.")
@@ -1092,19 +1185,19 @@ def main():
     args = parser.parse_args()
     HERE = args.folder
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(message)s",
-        datefmt="%H:%M:%S",
-        handlers=[logging.StreamHandler(), logging.FileHandler(HERE / "scanner.log", encoding="utf-8")],
-    )
-
     lock = socket.socket()  # held until this program ends, so a second copy cannot scan at the same time
     try:
         lock.bind(("127.0.0.1", 47653))
     except OSError:
         raise SystemExit("Another copy of the scanner is already running.") from None
 
+    shorten_log(HERE / "scanner.log")
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(message)s",
+        datefmt="%H:%M:%S",
+        handlers=[logging.StreamHandler(), logging.FileHandler(HERE / "scanner.log", encoding="utf-8")],
+    )
     signal.signal(signal.SIGINT, request_stop)
     clock = "%Y-%m-%d %H:%M:%S"
     try:

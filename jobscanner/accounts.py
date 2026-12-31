@@ -120,9 +120,10 @@ def add_profile(name, password):
 
 
 def first_welcome(folder):
-    """True once, for a profile with "welcome" in its settings.json: the flag is saved before the welcome pop-up shows."""
+    """The texts under "welcome" in settings.json, only once: the flag is saved before the welcome pop-up shows."""
     with save_lock:
-        if not settings(folder).get("welcome") or settings(folder).get("welcome_seen"):
-            return False
+        texts = settings(folder).get("welcome")
+        if not isinstance(texts, list) or not texts or settings(folder).get("welcome_seen"):
+            return []
         change_settings(folder, {"welcome_seen": True})
-        return True
+        return texts

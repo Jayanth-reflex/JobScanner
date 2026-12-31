@@ -1,6 +1,8 @@
 """The web server of the dashboard: who may ask for what, and the answers."""
 
 import base64
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -31,7 +33,7 @@ from jobscanner.applying import (
 )
 from jobscanner.job_resumes import convert_resume, description_file, keep_sent, made, made_text, problems, resume_of
 from jobscanner.jobs import change_list, dismiss, find_job, job_id, mark, open_jobs
-from jobscanner.page_data import apply_data, data
+from jobscanner.page_data import apply_data, data, lists_csv
 from jobscanner.scans import HOURS, asked, missing, stop_scan
 from jobscanner.storage import WEB, Damaged, applications, apply_settings, change_application, change_settings, load, log, read, report, save_lock, store, users
 
@@ -86,15 +88,14 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/":
             self.reply(PAGE.replace("THEME", THEME, 1).replace("COLORS", COLORS, 1)) if self.user else self.login_page()
         elif self.path == "/data":
-            self.reply(
+            self.reply_data(
                 json.dumps(
                     {
                         **data(self.profile),
                         **self.people(),
                         "apply": apply_data(storage.PROFILES / users()[self.profile]["folder"]) if self.profile == self.user else None,
                     }
-                ),
-                "application/json",
+                )
             ) if self.user else self.send_error(403)
         elif self.path == "/resume-to-word.html":
             self.reply(
@@ -102,6 +103,8 @@ class Handler(BaseHTTPRequestHandler):
             ) if self.user else self.send_error(403)
         elif self.path in ("/resume", "/made.docx", "/made.pdf"):
             self.send_resume() if self.user else self.send_error(403)
+        elif self.path == "/lists.csv":
+            self.reply(lists_csv(storage.PROFILES / users()[self.profile]["folder"]), "text/csv", "job-scanner.csv") if self.user else self.send_error(403)
         elif self.path == "/live" and self.user and self.profile == self.user:
             folder = storage.PROFILES / users()[self.user]["folder"]
             watching[folder] = time.time()
@@ -195,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/select":
             return {"error": "" if mark(folder, ask["link"], "Selected" if ask["on"] else "", "selected.csv") else "This job is no longer in the list."}
         if self.path == "/welcome":
-            return {"show": self.profile == self.user and first_welcome(folder)}
+            return {"show": first_welcome(folder) if self.profile == self.user else []}
         if self.path == "/dismiss":
             if not isinstance(ask["on"], bool):
                 raise ValueError
@@ -336,9 +339,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def reply(self, body, kind="text/html", file="", frame="DENY", status=200):
+    def reply_data(self, text):
+        """The page asks every 5 seconds, so it only gets the data again when something changed."""
+        tag = f'"{hashlib.sha256(text.encode()).hexdigest()[:32]}"'
+        if self.headers.get("If-None-Match") != tag:
+            return self.reply(text, "application/json", tag=tag)
+        self.send_response(304)
+        self.send_header("ETag", tag)
+        self.end_headers()
+
+    def reply(self, body, kind="text/html", file="", frame="DENY", status=200, tag=""):
         body = body if file else body.encode("utf-8")
+        small = not file and len(body) > 1000 and "gzip" in self.headers.get("Accept-Encoding", "")
+        body = gzip.compress(body, 5) if small else body
         self.send_response(status)
+        if small:
+            self.send_header("Content-Encoding", "gzip")
+        if tag:
+            self.send_header("ETag", tag)
         self.send_header("Content-Type", kind + ("" if file else "; charset=utf-8"))
         if file:
             plain = re.sub(r"[^\w .()-]", "_", file.encode("ascii", "ignore").decode())

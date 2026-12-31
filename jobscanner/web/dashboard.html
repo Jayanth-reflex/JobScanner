@@ -205,6 +205,7 @@ dialog h2 { margin:0; padding:18px 70px 10px 20px; font-size:22px; overflow-wrap
   <h3>You</h3>
   <button id="details-button" type="button" aria-expanded="false" aria-controls="details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg><span>My details</span></button>
   <button id="applying-button" type="button" aria-expanded="false" aria-controls="applying"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l7 3 3 7zM10 14l5-5"/></svg><span>Auto-apply</span><b></b></button>
+  <button id="export" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg><span>Download my jobs for Excel</span></button>
   <button id="password-button" type="button" aria-expanded="false" aria-controls="password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>Change password</span></button>
   <button id="new-profile-button" type="button" aria-expanded="false" aria-controls="new-profile" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M19 8v6M16 11h6"/></svg><span>Add profile</span></button>
   <button id="theme" type="button" role="switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Dark mode</span></button>
@@ -309,7 +310,7 @@ dialog h2 { margin:0; padding:18px 70px 10px 20px; font-size:22px; overflow-wrap
 <div id="undo" role="status" hidden><span id="undo-text"></span><button id="undo-button" type="button">Undo</button></div>
 <dialog id="apply" aria-labelledby="apply-name"><button class="x" type="button" aria-label="Close" onclick="$('apply').close()">✕</button><h2 id="apply-name"></h2><div class="inside"><div id="apply-note"></div><div id="apply-choice"></div><ul id="apply-jobs"></ul></div>
   <div class="foot"><span id="apply-message" role="alert"></span><button class="side" type="button" onclick="$('apply').close()">Cancel</button><button class="main" id="apply-start" type="button"></button></div></dialog>
-<dialog id="welcome" aria-labelledby="welcome-text"><p id="welcome-text">AKKA</p><button id="welcome-next" class="main" type="button" aria-label="Next">→</button></dialog>
+<dialog id="welcome" aria-labelledby="welcome-text"><p id="welcome-text"></p><button id="welcome-next" class="main" type="button" aria-label="Next">→</button></dialog>
 <dialog id="proof" aria-labelledby="proof-name"><button class="x" type="button" aria-label="Close" onclick="$('proof').close()">✕</button><h2 id="proof-name"></h2><div class="inside" id="proof-text"></div><div class="foot"><button class="side" type="button" onclick="$('proof').close()">Close</button></div></dialog>
 <aside id="live" aria-label="Live window" hidden><div><b id="live-title"></b><button id="live-size" class="side" type="button">Larger</button><button id="live-close" class="side" type="button">Close</button></div>
   <div id="live-box"><img id="live-picture" alt="The form that is being filled in" hidden></div><p id="live-now"></p></aside>
@@ -322,7 +323,7 @@ const who = window.location.search;  // the owner looks at another profile with 
 const textBox = $('text');  // the resume and description of one job, moved below the job that is open
 let shownText = '';  // id of that job
 let moreOf = '';  // link of the job in the results whose details are open
-let info = null, raw = '', view = 'all', sort = {key: 'years', down: false};
+let info = null, tag = '', view = 'all', sort = {key: 'years', down: false};
 
 // Page text always goes in as text, never as HTML, because titles come from other sites.
 function el(tag, props = {}, ...kids) {
@@ -334,6 +335,7 @@ function el(tag, props = {}, ...kids) {
 const short = url => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const link = (url, text) => /^https?:\/\//.test(url) ? el('a', {href: url, target: '_blank', rel: 'noopener noreferrer'}, text) : text;
 const when = t => t ? new Date(t.replace(' ', 'T')).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+const dateOnly = d => new Date(d + 'T00:00').toLocaleDateString([], {month: 'short', day: 'numeric'});
 const MOST = 20;  // the right end of the experience bar means no upper limit
 function showYears() {
   const from = +$('from').value, under = +$('years').value, only = !!$('exact').value, one = under === MOST ? `${MOST}+ years` : under === 1 ? '1 year' : `${under} years`;
@@ -490,7 +492,7 @@ function draw() {
   $('dismissed-name').textContent = `Not interested (${lists.dismissed.length})`;
 
   const focused = document.activeElement.dataset.key, scrolled = textBox.scrollTop;
-  const heads = (box, ...last) => [['Job title', 'job title'], ['Company', 'company'], ['Location', 'location'], ['Experience', 'years'], ...last].map(([name, key]) => {
+  const heads = (box, ...last) => [['Job title', 'job title'], ['Company', 'company'], ['Location', 'location'], ['Experience', 'years'], ['Posted, pay', 'posted'], ...last].map(([name, key]) => {
     const on = sort.key === key;
     const b = el('button', {type: 'button', title: 'Sort'}, name + (on ? (sort.down ? ' ↓' : ' ↑') : ''));
     b.dataset.key = box + ' ' + key;
@@ -588,8 +590,9 @@ function draw() {
     return el('div', {className: 'kept'}, a ? shot(a) : '', proof, ...files);
   };
   const visa = {Yes: 'sponsors a visa', No: 'no visa sponsorship'};
-  const cells = (j, box) => [el('div', {}, box ? el('span', {className: 'pick'}, round(j, box), link(j['direct link'], j['job title'])) : link(j['direct link'], j['job title']), j.marked && j.resume ? kept(j) : chip(j)),
-    j.company, j.location || 'Location not shown', (j.years ? j.years + '+ years' : 'Years not stated') + (j.requires ? ', needs ' + j.requires : '') + (visa[j.sponsorship] ? ', ' + visa[j.sponsorship] : '')];
+  const cells = (j, box) => [el('div', {}, box ? el('span', {className: 'pick'}, round(j, box), link(j['direct link'], j['job title'])) : link(j['direct link'], j['job title']), j.marked && j.resume ? kept(j) : chip(j), j.twin ? el('span', {className: 'tag'}, `${j.twin} on another site`) : ''),
+    j.company, j.location || 'Location not shown', (j.years ? j.years + '+ years' : 'Years not stated') + (j.requires ? ', needs ' + j.requires : '') + (visa[j.sponsorship] ? ', ' + visa[j.sponsorship] : ''),
+    [j.posted ? dateOnly(j.posted) : '', j.pay].filter(Boolean).join(', ') || 'Not stated'];
   // Each result has two small buttons: the rest of its details, and "Not interested".
   const openRow = box => j => {
     const url = j['direct link'], open = moreOf === url;
@@ -602,6 +605,7 @@ function draw() {
     no.dataset.key = 'no ' + encodeURI(url);
     return Object.assign([...cells(j, box), el('div', {className: 'acts'}, more, no)], {more: open ? el('div', {className: 'extra'},
       el('span', {}, 'Matched: ' + j['matched title']), el('span', {}, 'Found on: ', link(j['source link'], short(j['source link']))), el('span', {}, 'Checked: ' + when(j['date checked'])),
+      j.also.length ? el('span', {}, 'Also on: ', ...j.also.flatMap((url, i) => [i ? ', ' : '', link(url, short(url).split('/')[0])])) : '',
       el('span', {}, act(j, 'Applied', 'Applied'), act(j, 'Closed', 'Closed'))) : null});
   };
   table($('new'), heads('new'), lists.new.map(openRow('new')), fresh ? 'No jobs match these filters.' : 'No new jobs in the latest scan.');
@@ -612,7 +616,7 @@ function draw() {
   $('shared-resume').replaceChildren(made({'job title': 'One resume for all selected jobs', company: '', resume: {id: 'all', made: info.shared}}));
   const card = j => el('article', {className: 'card'},
     el('div', {className: 'pick'}, round(j, 'selected'), el('div', {}, link(j['direct link'], j['job title']), el('p', {}, `${j.company} · ${j.location || 'Location not shown'}`), chip(j))),
-    el('div', {className: 'facts'}, ...[j.years ? j.years + '+ years' : 'Years not stated', j.requires && 'needs ' + j.requires, visa[j.sponsorship]].filter(Boolean).map(fact => el('span', {}, fact))),
+    el('div', {className: 'facts'}, ...[j.years ? j.years + '+ years' : 'Years not stated', j.requires && 'needs ' + j.requires, visa[j.sponsorship], j.pay, j.posted && 'posted ' + dateOnly(j.posted)].filter(Boolean).map(fact => el('span', {}, fact))),
     resume(j), made(j), j.resume.id === shownText ? textBox : '');
   $('selected').replaceChildren(...(selected.length ? sorted(selected).map(card) : [el('p', {className: 'empty'}, 'Nothing here yet. Click the round button next to a job to keep it here.')]));
   table($('applied'), heads('applied', ['Marked', 'date marked']), lists.applied.map(j => [...cells(j),
@@ -654,14 +658,16 @@ function draw() {
 const OFFLINE = $('offline').textContent;
 async function update() {
   try {
-    const answer = await fetch('/data' + who);
+    const answer = await fetch('/data' + who, {headers: tag ? {'If-None-Match': tag} : {}});
     if (answer.status === 403) return window.location.reload();  // logged out
+    if (answer.status === 304) { $('offline').hidden = true; return; }  // nothing changed
     const text = await answer.text();
     $('offline').hidden = answer.ok;
     if (!answer.ok) { $('offline').textContent = JSON.parse(text).error; return; }
-    if (text !== raw) {
+    tag = answer.headers.get('ETag');
+    {
       const first = !info;
-      info = JSON.parse(text); raw = text;
+      info = JSON.parse(text);
       if (first) {
         for (const id of ['from', 'years', 'exact', 'requires', 'sponsor']) if (info.filters[id]) $(id).value = info.filters[id];
         $('location').textContent = info.location; $('hours').value = info.hours;
@@ -721,6 +727,7 @@ $('theme').onclick = () => {
   document.startViewTransition && !calm ? document.startViewTransition(change) : change();
 };
 showTheme();
+$('export').onclick = () => { window.location.href = '/lists.csv' + who; };
 $('logout').onclick = async () => { await fetch('/logout', {method: 'POST', body: ''}); window.location.reload(); };
 const jobUrl = (path, job) => path + (who ? who + '&' : '?') + 'job=' + job;
 async function showText(j) {
@@ -848,8 +855,9 @@ async function send(path, body) {
 }
 // The one-time welcome. The server decides who gets it, and only once.
 async function welcome() {
-  if (!(await post('/welcome', {})).show) return;
-  const lines = ['Job Kottala.', 'ee Tool nee kosam aa chesna.'];
+  const lines = (await post('/welcome', {})).show;
+  if (!lines?.length) return;
+  $('welcome-text').textContent = lines.shift();
   $('welcome').onkeydown = event => { if (event.key === 'Escape') event.preventDefault(); };
   $('welcome-next').onclick = () => {
     if (lines.length) $('welcome-text').textContent = lines.shift();

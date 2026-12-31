@@ -1,5 +1,7 @@
 """What the dashboard page shows, as one answer for each profile."""
 
+import csv
+import io
 import re
 from datetime import datetime
 
@@ -8,7 +10,7 @@ from jobscanner.apply import REASONS
 from jobscanner.applying import now_applying, resume_choices, sent_keys
 from jobscanner.job_resumes import made_text, resume_state
 from jobscanner.jobs import area, job_id, keys_in, open_jobs
-from jobscanner.scanner import job_keys
+from jobscanner.scanner import JOB_FIELDS, US_PATTERN, job_keys, squash, words
 from jobscanner.scans import CLOCK, LOCATION, asked, missing, next_scan
 from jobscanner.storage import applications, apply_settings, lines, load, read, rows, settings, users
 
@@ -60,6 +62,46 @@ def apply_data(folder):
     }
 
 
+def same_job(j):
+    """What a job has in common with its copy on another site, or nothing when the page does not say enough."""
+    if not j["company"] or area(j["location"]) == "State not shown":
+        return None
+    city = re.sub(US_PATTERN, " ", j["location"])
+    return squash(j["company"]), tuple(sorted(words(j["job title"]))), area(j["location"]), tuple(sorted(words(city)))
+
+
+def one_of_each(folder, jobs):
+    """A job that stands on two sites is shown once, with a link to its copy. The selected one comes first."""
+    marked = {same_job(row): row for name in ("applied.csv", "not_interested.csv") for row in rows(folder / name)}
+    shown = {}
+    for j in sorted(jobs, key=lambda j: not j["selected"]):
+        same = same_job(j)
+        first = same and shown.get(same)
+        if first and first["source link"] != j["source link"] and not j["selected"]:
+            first["also"].append(j["direct link"])
+            continue
+        twin = marked.get(same) if same else None
+        j = {**j, "also": [], "twin": twin["marked"] if twin and twin["source link"] != j["source link"] else ""}
+        shown[same or j["direct link"]] = shown.get(same or j["direct link"], j)
+        yield j
+
+
+def lists_csv(folder):
+    """All jobs of a person as one table, for Excel."""
+    text = io.StringIO()
+    writer = csv.DictWriter(text, ["list", *JOB_FIELDS, "marked", "date marked"], extrasaction="ignore")
+    writer.writeheader()
+    for name, found in (
+        ("Open", open_jobs(folder)),
+        ("Selected", open_jobs(folder, "selected.csv")),
+        ("Applied or closed", rows(folder / "applied.csv")),
+        ("Not interested", rows(folder / "not_interested.csv")),
+    ):
+        for row in found:  # Excel would run a text that starts like a formula
+            writer.writerow({"list": name, **{key: "'" + value if value and value[0] in "=+-@\t\r" else value for key, value in row.items() if key}})
+    return text.getvalue().encode("utf-8-sig")
+
+
 def data(name):
     person = users()[name]
     folder = storage.PROFILES / person["folder"]
@@ -76,7 +118,9 @@ def data(name):
     waiting = folder in asked or following and following <= datetime.now()
     selected = keys_in(folder / "selected.csv")
     return {
-        "jobs": [{**j, "id": job_id(j), "area": area(j["location"]), "selected": bool(job_keys(j) & selected)} for j in open_jobs(folder)],
+        "jobs": list(
+            one_of_each(folder, [{**j, "id": job_id(j), "area": area(j["location"]), "selected": bool(job_keys(j) & selected)} for j in open_jobs(folder)])
+        ),
         "selected": [{**j, "selected": True, "resume": resume_state(folder, j)} for j in open_jobs(folder, "selected.csv")],
         "applied": [{**j, "area": area(j["location"]), "resume": resume_state(folder, j)} for j in rows(folder / "applied.csv")],
         "dismissed": [{**j, "id": job_id(j), "area": area(j["location"])} for j in rows(folder / "not_interested.csv")],
