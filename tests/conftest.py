@@ -23,8 +23,10 @@ PASSWORDS = {"ann": "ann-password-1", "bob": "bob-password-1", "cat": "cat-passw
 MEMORY = (
     storage.cache,
     accounts.sessions,
-    accounts.started,
     accounts.wrong,
+    accounts.waiting,
+    storage.reported,
+    scans.stopped,
     scans.asked,
     job_resumes.problems,
     applying.now_applying,

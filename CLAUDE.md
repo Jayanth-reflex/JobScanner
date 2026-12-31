@@ -32,7 +32,7 @@ pip install -r requirements-dev.txt
 python -m playwright install chromium
 python add_profile.py            # first person is the owner
 python dashboard.py              # http://127.0.0.1:8765
-python -m pytest                 # all tests, about 3 minutes
+python -m pytest -n 4            # all tests, about 2 minutes
 python -m pytest tests/test_filters.py   # fast, no browser
 ruff check . && ruff format --check .
 python -m compileall -q dashboard.py scanner.py add_profile.py jobscanner tests   # the build check

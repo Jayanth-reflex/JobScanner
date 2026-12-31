@@ -1041,6 +1041,8 @@ def scan(location):
     for source in sources:
         log.info("  %4d  %s", sum(r["source link"] == source for r in found), source)
     log.info("Total: %d jobs (%d new), %d failures. See jobs.csv and failed.csv.", len(found), sum(r["status"] == "NEW" for r in found), len(failures))
+    if tasks and all(task.exception() for task in tasks):
+        raise RuntimeError(first_line(next(iter(tasks)).exception()))  # nothing was read, so this is not only a problem of one site
 
 
 # ---------- schedule ----------
@@ -1073,16 +1075,17 @@ def main():
     clock = "%Y-%m-%d %H:%M:%S"
     try:
         while True:
-            started = datetime.now()
+            started, problem = datetime.now(), ""
             log.info("Scan started")
             try:
                 scan(args.location)
-            except Exception:
+            except Exception as error:
                 check_stop()
+                problem = first_line(error) or type(error).__name__
                 log.exception("Scan failed. Trying again at the next scheduled time.")
             if args.once:
                 log.info("Last scan: %s", started.strftime(clock))
-                return
+                raise SystemExit(problem or None)  # the dashboard shows this
             next_scan = max(started + timedelta(minutes=args.gap_minutes), datetime.now())
             log.info("Last scan: %s  Next scan: %s  (Ctrl+C to stop)", started.strftime(clock), next_scan.strftime(clock))
             while datetime.now() < next_scan:

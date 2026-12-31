@@ -428,8 +428,9 @@ function draw() {
 
   $('state').className = info.state;
   $('state').textContent = {scanning: 'Scanning now', queued: 'Your scan starts when the running scan ends', waiting: 'Waiting for the next scan', stopped: 'No scan planned'}[info.state];
-  $('activity').textContent = info.state === 'scanning' ? info.activity : info.missing.length ? `To start, add ${info.missing.join(', ')}.` : '';
-  $('scan').disabled = info.state === 'scanning' || info.state === 'queued';
+  $('activity').textContent = info.state === 'scanning' ? info.activity : info.missing.length ? `To start, add ${info.missing.join(', ')}.` : info.problem;
+  $('scan').disabled = info.state === 'queued';
+  $('scan').textContent = info.state === 'scanning' ? 'Stop scan' : 'Scan now';
   $('logout').querySelector('span').textContent = `Log out ${info.me}`;
   $('menu-button').setAttribute('aria-label', `Profile: ${info.name}`);
   for (const name of document.querySelectorAll('header .name')) name.textContent = info.name;
@@ -650,12 +651,14 @@ function draw() {
     history.map(h => [when(h.started), ...(h.counts || ['Scan failed, see scanner.log', '', '']).map(String)]), 'No finished scans yet.');
 }
 
+const OFFLINE = $('offline').textContent;
 async function update() {
   try {
     const answer = await fetch('/data' + who);
     if (answer.status === 403) return window.location.reload();  // logged out
     const text = await answer.text();
-    $('offline').hidden = true;
+    $('offline').hidden = answer.ok;
+    if (!answer.ok) { $('offline').textContent = JSON.parse(text).error; return; }
     if (text !== raw) {
       const first = !info;
       info = JSON.parse(text); raw = text;
@@ -674,7 +677,7 @@ async function update() {
       if (first) welcome();
       if (first) $('seen-part').open = !info.jobs.some(j => fits(j) && j.status === 'NEW');
     }
-  } catch (e) { $('offline').hidden = false; }
+  } catch (e) { $('offline').textContent = OFFLINE; $('offline').hidden = false; }
 }
 async function post(path, body) {
   try {
@@ -703,7 +706,7 @@ $('new-profile-form').onsubmit = async event => {
   await update();
 };
 $('scan').onclick = async () => {
-  const error = (await post('/scan', {})).error;
+  const error = (await post(info.state === 'scanning' ? '/stop-scan' : '/scan', {})).error;
   $('not-saved').hidden = !error;
   $('not-saved').textContent = error;
   await update();

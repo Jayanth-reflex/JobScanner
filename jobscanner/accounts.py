@@ -9,12 +9,14 @@ import threading
 import time
 
 from jobscanner import storage
-from jobscanner.storage import change_settings, save, save_lock, settings, users
+from jobscanner.storage import change_settings, log, save, save_lock, settings, users
 
-sessions = {}  # login cookie -> user name
-started = {}  # login cookie -> time of the login. A login ends after 24 hours, so a forgotten device does not stay logged in.
-wrong = {}  # (user name, on this PC or not) -> times of wrong passwords, so guesses from the web cannot lock out this PC
+sessions = {}  # login cookie -> user name, time of the login, and the salt of the password that was used
+wrong = {}  # what is counted -> times of wrong passwords, see limits()
 hash_lock = threading.Lock()  # one at a time, because each hash needs 64 MB
+waiting = []  # logins that wait for hash_lock
+THIS_PC = "this PC"
+MOST_WAITING = 8
 
 
 def hashed(password, salt):
@@ -22,28 +24,70 @@ def hashed(password, salt):
         return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**16, r=8, p=2, maxmem=2**28).hex()
 
 
-def log_in(name, password, on_this_pc):
+def start_session(name):
+    """Returns the cookie of a new login."""
+    token = secrets.token_urlsafe(32)
+    sessions[token] = {"name": name, "time": time.time(), "salt": users()[name]["salt"]}
+    return token
+
+
+def who(token):
+    """The name behind a cookie. A login ends after 24 hours, so a forgotten device does not stay logged in, and when the password changes."""
+    session = sessions.get(token)
+    if session and (time.time() - session["time"] > 86400 or session["salt"] != users().get(session["name"], {}).get("salt")):
+        sessions.pop(token, None)
+        return None
+    return session and session["name"]
+
+
+def limits(name, address):
+    """What is counted for a guess, and how many wrong ones are allowed in 15 minutes. Guesses from the web cannot lock out this PC."""
+    most = {(name, address): 5}
+    if address != THIS_PC:
+        most["name", name] = 20  # from all addresses together
+        if address:  # empty when the web link does not say who asks
+            most["address", address] = 10  # with any name
+    return most
+
+
+def log_in(name, password, address):
     """Returns an error message, or nothing when the password is right."""
-    person, key = users().get(name.lower()), (name.lower()[:100], on_this_pc)
+    person, most = users().get(name.lower()), limits(name.lower()[:100], address)
     with save_lock:  # counted before the check, so many guesses at the same moment count too. Unknown names count too, so nobody learns which names exist.
         for old in [k for k, times in wrong.items() if time.time() - times[-1] > 900]:
             wrong.pop(old)
-        recent = [t for t in wrong.get(key, []) if time.time() - t < 900]
-        if len(recent) >= 5:
+        recent = {key: [t for t in wrong.get(key, []) if time.time() - t < 900] for key in most}
+        if any(len(recent[key]) >= most[key] for key in most):
             return "Too many wrong passwords. Try again in 15 minutes."
-        wrong[key] = recent + [time.time()]
-    right = hashed(password, person["salt"] if person else "00" * 16)
+        if address != THIS_PC and len(waiting) >= MOST_WAITING:
+            return "Too many logins at the moment. Try again in a minute."
+        now = time.time()
+        wrong.update({key: times + [now] for key, times in recent.items()})
+        waiting.append(now)
+    try:
+        right = hashed(password, person["salt"] if person else "00" * 16)
+    finally:
+        waiting.remove(now)
+    known = person["name"] if person else "an unknown name"  # what was typed is not logged, because it can be a password
     if person and hmac.compare_digest(right, person["password"]):
-        wrong.pop(key, None)
+        with save_lock:
+            wrong.pop((name.lower()[:100], address), None)
+            for key in most:
+                if now in wrong.get(key, []):
+                    wrong[key].remove(now)
+                if not wrong.get(key):
+                    wrong.pop(key, None)
+        log.info("Login: %s from %s", known, address or "the web")
         return
+    log.warning("Wrong password: %s from %s", known, address or "the web")
     return "The username or password is not right."
 
 
-def change_password(name, old, new, token, on_this_pc):
+def change_password(name, old, new, token, address):
     """Returns an error message, or nothing when the password is changed. Other browsers of this person must log in again."""
     if len(new) < 10:
         return "Use a new password of at least 10 characters."
-    if error := log_in(name, old, on_this_pc):
+    if error := log_in(name, old, address):
         return "The current password is not right." if error.startswith("The username") else error
     salt = secrets.token_hex(16)
     password = hashed(new, salt)
@@ -51,8 +95,8 @@ def change_password(name, old, new, token, on_this_pc):
         people = users()
         people[name].update(salt=salt, password=password)
         save(storage.USERS, json.dumps(people, indent=1))
-        for other in [t for t, user in list(sessions.items()) if user == name and t != token]:
-            sessions.pop(other, None)
+        sessions[token]["salt"] = salt  # who() ends all other logins of this person
+    log.info("Password changed: %s", name)
 
 
 def add_profile(name, password):
@@ -72,6 +116,7 @@ def add_profile(name, password):
         change_settings(storage.PROFILES / folder, {})
         people[name.lower()] = {"name": name, "folder": folder, "owner": False, "salt": salt, "password": password}
         save(storage.USERS, json.dumps(people, indent=1))
+    log.info("Profile added: %s", name)
 
 
 def first_welcome(folder):

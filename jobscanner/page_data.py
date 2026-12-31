@@ -87,6 +87,7 @@ def data(name):
         "state": "scanning" if scans.scanning == folder else "queued" if waiting else "waiting" if following else "stopped",
         "activity": log[-1][9:].strip() if log else "",
         "missing": missing(folder),
+        "problem": s["problem"],
         "last": s["last"] or (history[-1]["started"] if history else ""),
         "next": following.strftime(CLOCK) if following else "",
         "history": history[:-21:-1],

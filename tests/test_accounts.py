@@ -10,7 +10,21 @@ from jobscanner import accounts, applying, jobs, scanner, storage
 
 # Every address of the dashboard. test_every_address_is_in_these_lists fails when a new one is missing here.
 READ = ["/data", "/resume", "/made.docx", "/made.pdf", "/live", "/apply-file", "/own-resume"]
-CHANGE = ["/list", "/mark", "/select", "/welcome", "/dismiss", "/read-again", "/one-resume", "/make-resume", "/settings", "/password", "/add-profile", "/scan"]
+CHANGE = [
+    "/list",
+    "/mark",
+    "/select",
+    "/welcome",
+    "/dismiss",
+    "/read-again",
+    "/one-resume",
+    "/make-resume",
+    "/settings",
+    "/password",
+    "/add-profile",
+    "/scan",
+    "/stop-scan",
+]
 CHANGE_APPLY = [
     "/apply-start",
     "/apply-stop",

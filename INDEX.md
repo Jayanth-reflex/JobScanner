@@ -16,6 +16,7 @@ What each folder and key file is for. Setup and usage are in [README.md](README.
 | [requirements.txt](requirements.txt) | Packages needed to run. |
 | [requirements-dev.txt](requirements-dev.txt) | Adds the packages for tests and lint. |
 | [pyproject.toml](pyproject.toml) | Settings of pytest and ruff. |
+| [.github/workflows/tests.yml](.github/workflows/tests.yml) | Runs all checks on Linux and Windows for every pull request. |
 | [.gitignore](.gitignore), [.gitattributes](.gitattributes) | Keep personal data out of git, and the line endings right. |
 
 ## jobscanner/
@@ -26,6 +27,7 @@ What each folder and key file is for. Setup and usage are in [README.md](README.
 | [server.py](jobscanner/server.py) | Web server: login check, addresses, and the security headers. |
 | [page_data.py](jobscanner/page_data.py) | Collects what the page shows for one profile. |
 | [storage.py](jobscanner/storage.py) | Reads and safely writes the files of the profiles. |
+| [backup.py](jobscanner/backup.py) | The daily copy of all profiles. |
 | [accounts.py](jobscanner/accounts.py) | Passwords, logins, lockout and new profiles. |
 | [jobs.py](jobscanner/jobs.py) | Links, roles, and the open, selected, applied and dismissed jobs. |
 | [scans.py](jobscanner/scans.py) | Decides whose scan runs when, and starts it. |
@@ -54,6 +56,8 @@ What each folder and key file is for. Setup and usage are in [README.md](README.
 | [test_accounts.py](tests/test_accounts.py) | Passwords, other websites, and who can see what. |
 | [test_apply.py](tests/test_apply.py) | When an application is sent, and when it is not. |
 | [test_filters.py](tests/test_filters.py) | Which jobs the scanner keeps. |
+| [test_scan.py](tests/test_scan.py) | A whole scan of a made-up career site. |
+| [test_robust.py](tests/test_robust.py) | Damaged files, backups, stuck scans and logins. |
 | [test_known_bugs.py](tests/test_known_bugs.py) | Bugs that were fixed and must stay fixed. |
 
 ## Made while running, never in git
@@ -61,6 +65,8 @@ What each folder and key file is for. Setup and usage are in [README.md](README.
 | Path | Purpose |
 | --- | --- |
 | `profiles/users.json` | Who can log in, with hashed passwords. |
+| `profiles/dashboard.log` | Logins, scans, backups and errors. No passwords. |
+| `backups/` | One zip file of `profiles/` for each day, the last 14. |
 | `profiles/<folder>/` | One person: `links.txt`, `jobs.txt`, `settings.json`, result lists (`.csv`), seen jobs and `scanner.log`. |
 | `profiles/<folder>/resumes/` | Job descriptions and the resumes made for them. |
 | `profiles/<folder>/apply/` | Details, saved answers, uploaded resumes and applications. Only that person can see it on the page. |

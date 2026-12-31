@@ -7,10 +7,9 @@ import threading
 import time
 from datetime import datetime
 
-from jobscanner import storage
 from jobscanner.jobs import job_id, open_jobs
 from jobscanner.resumes import convert, read_description
-from jobscanner.storage import WEB, cache, read, rows, save, settings, users
+from jobscanner.storage import WEB, cache, for_everyone, read, read_json, report, rows, save, settings
 
 problems = {}  # (folder, job id) -> why the job description could not be read
 working = None  # (folder, job id) of the description that is read now
@@ -33,7 +32,7 @@ def resume_of(folder, job):
 
 
 def made_text(folder, job):
-    return json.loads(read(made(folder, job, ".json")) or "{}")
+    return read_json(made(folder, job, ".json"))
 
 
 def keep_sent(folder, job, state):
@@ -61,30 +60,35 @@ def convert_resume(folder, job, text, look):
         save(made(folder, job, ".json"), json.dumps({"text": text, "template": look, "name": name, "date": datetime.now().strftime("%Y-%m-%d %H:%M")}))
 
 
+def read_descriptions_of(folder):
+    global working
+    for row in open_jobs(folder, "selected.csv"):
+        job = (folder, job_id(row))
+        if job in problems or read(description_file(*job)):
+            continue
+        working = job
+        try:
+            text, problem = read_description(row["direct link"], row["job title"], row["source link"])
+            if problem:
+                problems[job] = "The job description could not be read: " + problem
+            else:
+                description_file(*job).parent.mkdir(exist_ok=True)
+                save(description_file(*job), text)
+        except Exception as error:  # one job's problem must not stop the others
+            problems[job] = f"Something went wrong: {error}"
+        finally:
+            working = None
+        time.sleep(6)  # so sites don't answer "too many requests"
+
+
 def read_descriptions():
     """Reads the description of every selected job, one job at a time."""
-    global working
     while True:
         time.sleep(1)
-        for person in users().values():
-            folder = storage.PROFILES / person["folder"]
-            for row in open_jobs(folder, "selected.csv"):
-                job = (folder, job_id(row))
-                if job in problems or read(description_file(*job)):
-                    continue
-                working = job
-                try:
-                    text, problem = read_description(row["direct link"], row["job title"], row["source link"])
-                    if problem:
-                        problems[job] = "The job description could not be read: " + problem
-                    else:
-                        description_file(*job).parent.mkdir(exist_ok=True)
-                        save(description_file(*job), text)
-                except Exception as error:  # one job's problem must not stop the others
-                    problems[job] = f"Something went wrong: {error}"
-                finally:
-                    working = None
-                time.sleep(6)  # so sites don't answer "too many requests"
+        try:
+            for_everyone(read_descriptions_of)
+        except Exception as error:  # users.json is damaged
+            report("Descriptions", error)
 
 
 def resume_state(folder, row):

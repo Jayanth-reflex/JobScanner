@@ -15,12 +15,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from jobscanner import storage
 from jobscanner.apply import NEEDS_YOU, Halt, apply, detail
 from jobscanner.job_resumes import keep_sent, made, made_text
 from jobscanner.jobs import job_id, mark, open_jobs
 from jobscanner.scanner import job_keys, launch
-from jobscanner.storage import applications, apply_settings, change_application, load, rows, save_lock, store, users
+from jobscanner.storage import applications, apply_settings, change_application, for_everyone, load, report, rows, save_lock, store
 
 APPLY_PAUSE = 30  # seconds between two applications of one person
 FILE_START = {".pdf": b"%PDF", ".docx": b"PK", ".doc": b"\xd0\xcf\x11\xe0"}
@@ -308,33 +307,51 @@ def apply_queue(folder):
             stopped.discard(folder)
             go_on(folder)  # an answer given in the meantime
             last_applied[folder] = time.time()
+    except Exception as error:  # look_for_jobs sorts out the job that was being filled
+        report(f"Applying, {folder.name}", error)
     finally:
+        stopped.discard(folder)  # so an old Stop cannot reach the next job
         now_applying.pop(folder, None)
         apply_threads.discard(folder)
 
 
+def settle(folder, states, why):
+    """Ends jobs that nobody works on any more. If the form was perhaps sent, the job is never tried again."""
+    for job, a in applications(folder)["jobs"].items():
+        if a["status"] in states:
+            change_application(
+                folder,
+                job,
+                status="Unconfirmed" if a["clicked"] else "Failed",
+                reason="Unknown",
+                detail=why + (" while the form was being sent." if a["clicked"] else " before this job was finished. Nothing was submitted."),
+            )
+
+
+def settle_after_restart(folder):
+    settle(folder, ("Queued", "Filling"), "The dashboard program was restarted")
+
+
+def look_for_jobs(folder):
+    """Starts a thread for a person with queued jobs."""
+    if folder not in apply_threads:
+        settle(folder, ("Filling",), "The result could not be saved, or the program had a problem,")
+        if any(a["status"] == "Queued" for a in applications(folder)["jobs"].values()):
+            apply_threads.add(folder)
+            threading.Thread(target=apply_queue, args=(folder,), daemon=True).start()
+    try:
+        drop_old_pictures(folder, time.time() - 86400)
+    except OSError:  # OneDrive holds the file for a moment, so the next round tries again
+        pass
+
+
 def run_applications():
-    """Starts a thread for each person with queued jobs. After a restart nothing goes on by itself."""
-    for person in users().values():
-        folder = storage.PROFILES / person["folder"]
-        for job, a in applications(folder)["jobs"].items():
-            if a["status"] in ("Queued", "Filling"):
-                change_application(
-                    folder,
-                    job,
-                    status="Unconfirmed" if a["clicked"] else "Failed",
-                    reason="Unknown",
-                    detail="The dashboard program was restarted "
-                    + ("while the form was being sent." if a["clicked"] else "before this job was finished. Nothing was submitted."),
-                )
+    """After a restart nothing goes on by itself."""
+    work = settle_after_restart
     while True:
+        try:
+            for_everyone(work)
+            work = look_for_jobs
+        except Exception as error:  # users.json is damaged
+            report("Applying", error)
         time.sleep(1)
-        for person in users().values():
-            folder = storage.PROFILES / person["folder"]
-            if folder not in apply_threads and any(a["status"] == "Queued" for a in applications(folder)["jobs"].values()):
-                apply_threads.add(folder)
-                threading.Thread(target=apply_queue, args=(folder,), daemon=True).start()
-            try:
-                drop_old_pictures(folder, time.time() - 86400)
-            except OSError:  # OneDrive holds the file for a moment, so the next round tries again
-                pass
