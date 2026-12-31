@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import logging
 import os
 import threading
 import time
@@ -13,9 +14,23 @@ HERE = Path(__file__).parent.parent
 WEB = Path(__file__).parent / "web"  # the pages
 PROFILES = HERE / "profiles"
 USERS = PROFILES / "users.json"
-SETTINGS = {"hours": 0, "last": "", "filters": {}, "one_resume": False}
+SETTINGS = {"hours": 0, "last": "", "problem": "", "filters": {}, "one_resume": False}
 cache = {}
 save_lock = threading.RLock()
+log = logging.getLogger("dashboard")  # goes to profiles/dashboard.log
+reported = {}  # what already stands in the log, so a problem that stays is not written every second
+
+
+class Damaged(Exception):
+    """A file cannot be read, and neither can its copy."""
+
+
+def report(where, error):
+    """Writes a problem to the log, once until it changes."""
+    text = f"{type(error).__name__}: {error}"
+    if reported.get(where) != text:
+        reported[where] = text
+        log.error("%s: %s", where, text)
 
 
 def read(path):
@@ -40,6 +55,24 @@ def save(path, text, encoding="utf-8"):
     temp.write_text(text, encoding=encoding, newline="")
     os.replace(temp, path)
     cache[path] = (path.stat().st_mtime, path.read_text(encoding="utf-8-sig"))
+    if path.suffix == ".json":  # read_json uses this copy when the file gets damaged
+        try:
+            path.with_name(path.name + ".bak").write_text(text, encoding=encoding, newline="")
+        except OSError as error:  # OneDrive can hold it. The file itself is saved.
+            report(f"Copy of {path.name}", error)
+
+
+def read_json(path):
+    """The content of a file, or of its copy when the file is damaged or empty. Never takes a damaged file for an empty one."""
+    texts = [text for file in (path, path.with_name(path.name + ".bak")) if (text := read(file)).strip()]
+    for text in texts:
+        try:
+            return json.loads(text)
+        except ValueError as error:
+            report(str(path), error)
+    if texts:
+        raise Damaged(f"The file {path.name} of this profile is damaged. Put it back from the newest backup.")
+    return {}
 
 
 def rows(path):
@@ -47,11 +80,21 @@ def rows(path):
 
 
 def users():
-    return json.loads(read(USERS) or "{}")
+    return read_json(USERS)
+
+
+def for_everyone(work):
+    """Runs work(folder) for each profile. A problem of one person must not stop the others."""
+    for person in users().values():
+        folder = PROFILES / person["folder"]
+        try:
+            work(folder)
+        except Exception as error:
+            report(f"{work.__name__}, {person['name']}", error)
 
 
 def settings(folder):
-    return {**SETTINGS, **json.loads(read(folder / "settings.json") or "{}")}
+    return {**SETTINGS, **read_json(folder / "settings.json")}
 
 
 def change_settings(folder, changes):
@@ -64,7 +107,7 @@ def apply_file(folder, name):
 
 
 def load(folder, name):
-    return json.loads(read(apply_file(folder, name)) or "{}")
+    return read_json(apply_file(folder, name))
 
 
 def store(folder, name, value):

@@ -24,9 +24,9 @@ The PC must stay on and awake. Set sleep to "Never" in Windows under Settings > 
 ## People and passwords
 
 - Only people with a profile can log in. There is no sign-up. The owner adds a person with "Add profile" in the "Profile" menu, also from a phone. `add-profile.bat` does the same on this PC, and gives someone a new password if they forgot it.
-- Passwords need at least 10 characters and are stored hashed. After 5 wrong passwords a username is locked for 15 minutes.
+- Passwords need at least 10 characters and are stored hashed. After 5 wrong passwords a username is locked for 15 minutes, on the web link only for the address that guessed. An address is locked after 10 wrong passwords, and a username on the web link after 20 from all addresses together.
 - Everyone sees only their own profile. Only the owner can choose another one, in the "Profile" menu. My details, resumes for auto-apply and saved answers are never shown to anyone else on the page, also not to the owner.
-- A login ends after 24 hours, and when the job scanner restarts. Log out on a device that other people use.
+- A login ends after 24 hours, when the password changes, and when the job scanner restarts. Log out on a device that other people use.
 - The login protects the page, not the files. Anyone who can use this Windows account can open the `profiles` folder.
 
 ## Safety of phones and laptops
@@ -39,6 +39,12 @@ The PC must stay on and awake. Set sleep to "Never" in Windows under Settings > 
 ## Move your data from another PC
 
 Close the job scanner on both PCs. Copy the `profiles` folder from the old PC into this folder. The old usernames and passwords then work here too. Do this before `install.bat`, or replace the `profiles` folder that it made.
+
+## Backups
+
+- Each day the job scanner copies the `profiles` folder to a zip file in `backups`, and keeps the last 14. They hold personal data like the folder itself. The copies are on the same disk, so also copy them somewhere else now and then.
+- To put one back: close the job scanner, rename `profiles` to `profiles-old`, make a new `profiles` folder and extract the zip file into it. Then start the job scanner.
+- If one file is damaged, the job scanner uses its own copy (`.bak`). If that is damaged too, the page says which file to put back.
 
 ## Auto-apply
 
@@ -63,6 +69,7 @@ Close the job scanner on both PCs. Copy the `profiles` folder from the old PC in
 - The ✕ next to a job means "Not interested". Later scans do not show it again. "Put back" in the "Not interested" list under the results brings it back.
 - The ⋯ next to a job has "Applied", "Closed" and more about the job. "Scan details" at the bottom has the numbers of each scan.
 - "Selected jobs" shows the full description of each job, with a button to copy it. "Make with the converter" turns resume text into Word and PDF, and "Upload resume" takes a file you already have. The switch at the top chooses one resume for all jobs or one for each job.
+- "Stop scan" ends your running scan and keeps the jobs found so far. A scan that shows no progress for 30 minutes is ended by itself. The top of the page says when the last scan failed, and why. `profiles\dashboard.log` has the details.
 - "Bad links" lists every link that failed, with the reason. Blocked sites and sites that need a login are listed there.
 
 ## Update an older copy
@@ -71,7 +78,7 @@ Close the job scanner and keep the `profiles` folder. Copy the new files over th
 
 ## Remove it
 
-Run `web-link-off.bat`, close the job scanner, then delete this folder, `%LOCALAPPDATA%\JobScanner`, and the "Job scanner" shortcuts on the desktop and in the Startup folder (`shell:startup`).
+Run `web-link-off.bat`, close the job scanner, then delete this folder (with `profiles` and `backups` in it), `%LOCALAPPDATA%\JobScanner`, and the "Job scanner" shortcuts on the desktop and in the Startup folder (`shell:startup`).
 
 ## For developers
 
@@ -89,7 +96,7 @@ python -m playwright install chromium
 | Add a person | `python add_profile.py` |
 | Start the dashboard at http://127.0.0.1:8765 | `python dashboard.py` (`--quiet` opens no window) |
 | Scan once without the dashboard | `python scanner.py --location US --once --folder <folder with jobs.txt and links.txt>` |
-| Tests | `python -m pytest` |
+| Tests | `python -m pytest -n 4` |
 | Lint and format | `ruff check .` and `ruff format .` |
 
 Without `--once` the scanner repeats every 240 minutes; `--gap-minutes` changes that. It writes `jobs.csv`, `failed.csv` and `scanner.log` to the folder.

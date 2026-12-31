@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,7 +14,7 @@ from urllib.parse import parse_qs, quote
 from playwright.sync_api import Error as PlaywrightError
 
 from jobscanner import scans, storage
-from jobscanner.accounts import add_profile, change_password, first_welcome, log_in, sessions, started
+from jobscanner.accounts import THIS_PC, add_profile, change_password, first_welcome, log_in, sessions, start_session, who
 from jobscanner.applying import (
     FILE_START,
     LIST_DETAILS,
@@ -31,8 +32,8 @@ from jobscanner.applying import (
 from jobscanner.job_resumes import convert_resume, description_file, keep_sent, made, made_text, problems, resume_of
 from jobscanner.jobs import change_list, dismiss, find_job, job_id, mark, open_jobs
 from jobscanner.page_data import apply_data, data
-from jobscanner.scans import HOURS, asked, missing
-from jobscanner.storage import WEB, applications, apply_settings, change_application, change_settings, load, read, save_lock, store, users
+from jobscanner.scans import HOURS, asked, missing, stop_scan
+from jobscanner.storage import WEB, Damaged, applications, apply_settings, change_application, change_settings, load, log, read, report, save_lock, store, users
 
 PORT = 8765  # for this PC
 WEB_PORT = 8766  # only the web link leads here
@@ -46,12 +47,11 @@ class Handler(BaseHTTPRequestHandler):
         """Works out who asks. The login cookie decides whose data is used. Only the owner can ask for another profile."""
         self.host = self.headers.get("Host", "")
         self.on_this_pc = self.server.server_port == PORT
+        # Tailscale writes here who asks over the web link, and replaces what a visitor puts there.
+        self.address = THIS_PC if self.on_this_pc else self.headers.get("X-Forwarded-For", "").rpartition(",")[2].strip()
         cookies = dict(c.split("=", 1) for c in self.headers.get("Cookie", "").split("; ") if "=" in c)
         self.token = cookies.get("login", "")
-        if time.time() - started.get(self.token, time.time()) > 86400:
-            sessions.pop(self.token, None)
-            started.pop(self.token, None)
-        self.user = sessions.get(self.token)
+        self.user = who(self.token)
         self.path, _, query = self.path.partition("?")
         self.job = parse_qs(query).get("job", [""])[0]
         self.file = parse_qs(query).get("file", [""])[0]
@@ -67,6 +67,20 @@ class Handler(BaseHTTPRequestHandler):
         return {"me": me["name"], "people": [person["name"] for person in users().values()] if me["owner"] else []}
 
     def do_GET(self):
+        self.guarded(self.get)
+
+    def do_POST(self):
+        self.guarded(self.post)
+
+    def guarded(self, work):
+        """A damaged file is shown on the page, instead of an answer that never comes."""
+        try:
+            work()
+        except Damaged as error:
+            report("Page", error)
+            self.reply(json.dumps({"added": 0, "error": str(error)}), "application/json", status=500)
+
+    def get(self):
         if not self.start():
             self.send_error(403)
         elif self.path == "/":
@@ -125,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(made(folder, used, ending).read_bytes(), WORD if ending == ".docx" else "application/pdf", own["name"] + ending)
         self.reply(json.dumps({"description": read(description_file(folder, self.job)), "made": own}), "application/json")
 
-    def do_POST(self):
+    def post(self):
         size = self.headers.get("Content-Length", "")
         # The page that asks must be this dashboard itself, so other websites cannot change anything here.
         if (
@@ -139,12 +153,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/login":
             form = {key: values[0] for key, values in parse_qs(body).items()}
             name = form.get("username", "").strip()
-            error = log_in(name, form.get("password", ""), self.on_this_pc)
+            error = log_in(name, form.get("password", ""), self.address)
             if error:
                 return self.login_page(error)
-            token = secrets.token_urlsafe(32)
-            sessions[token], started[token] = name.lower(), time.time()
-            return self.go_home(token)
+            return self.go_home(start_session(name.lower()))
         if not self.user:
             return self.send_error(403)
         if self.path == "/logout":
@@ -220,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
             change_settings(folder, {"hours": hours, "filters": filters})
             return {"error": ""}
         if self.path == "/password":
-            return {"error": change_password(self.user, ask["old"], ask["new"], self.token, self.on_this_pc) or ""}
+            return {"error": change_password(self.user, ask["old"], ask["new"], self.token, self.address) or ""}
         if self.path == "/add-profile":
             return {
                 "error": (add_profile(ask["name"].strip(), ask["password"]) or "")
@@ -233,6 +245,9 @@ class Handler(BaseHTTPRequestHandler):
                     return {"error": "First add " + ", ".join(missing(folder)) + "."}
                 if folder not in asked and scans.scanning != folder:
                     asked.append(folder)
+            return {"error": ""}
+        if self.path == "/stop-scan":
+            stop_scan(folder)
             return {"error": ""}
         raise ValueError
 
@@ -321,9 +336,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def reply(self, body, kind="text/html", file="", frame="DENY"):
+    def reply(self, body, kind="text/html", file="", frame="DENY", status=200):
         body = body if file else body.encode("utf-8")
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", kind + ("" if file else "; charset=utf-8"))
         if file:
             plain = re.sub(r"[^\w .()-]", "_", file.encode("ascii", "ignore").decode())
@@ -363,6 +378,10 @@ IN_JOB = (WEB / "in-job.html").read_text(encoding="utf-8")
 
 class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"  # on Windows this would let two dashboards share the port
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exception(), ConnectionError | TimeoutError):  # the person closed the page
+            log.exception("A request failed")
 
 
 # The light or dark choice of this browser. Without a choice, the one of the device counts.

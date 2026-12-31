@@ -80,6 +80,7 @@ def test_a_scan_whose_browser_does_not_start_keeps_the_jobs(career_site, tmp_pat
         raise Error("Executable doesn't exist")
 
     monkeypatch.setattr(scanner, "launch", broken)
-    scanner.scan("US")
+    with pytest.raises(RuntimeError, match="Executable"):  # the dashboard shows it
+        scanner.scan("US")
     assert {j["direct link"] for j in saved(tmp_path)} == before != set()
     assert "Executable" in saved(tmp_path, "failed.csv")[0]["reason"]

@@ -1,12 +1,16 @@
 """Starts the dashboard. Only the people in profiles/users.json can log in. Each person has their own links, job roles, settings and results in a folder under profiles."""
 
+import logging
 import os
 import subprocess
 import sys
 import threading
 import webbrowser
+from logging.handlers import RotatingFileHandler
 
+from jobscanner import storage
 from jobscanner.applying import run_applications
+from jobscanner.backup import run_backups
 from jobscanner.job_resumes import read_descriptions
 from jobscanner.scans import run_scans
 from jobscanner.server import PORT, WEB_PORT, Handler, Server
@@ -27,6 +31,11 @@ def main():
     except OSError:
         show(address)
         raise SystemExit(f"The dashboard is already running at {address}") from None
+    storage.PROFILES.mkdir(exist_ok=True)
+    file = RotatingFileHandler(storage.PROFILES / "dashboard.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[file])
+    storage.log.info("Dashboard started")
+    threading.Thread(target=run_backups, daemon=True).start()
     threading.Thread(target=run_scans, daemon=True).start()
     threading.Thread(target=read_descriptions, daemon=True).start()
     threading.Thread(target=run_applications, daemon=True).start()
