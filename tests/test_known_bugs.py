@@ -36,6 +36,7 @@ def test_this_computer_is_blocked_by_its_usual_names(scanner_page, site, host):
     except PlaywrightError:
         pass
     assert site.opened == []
+    assert scanner.is_private(site.link("plain", host)), "also when the made-up site does not listen there"
 
 
 def test_other_pages_and_forms_still_work(scanner_page, site, monkeypatch):

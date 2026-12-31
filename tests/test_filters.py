@@ -145,6 +145,7 @@ def test_requirements_citizenship_and_clearance(text, needs):
         ("No visa sponsorship.", "No"),
         ("Visa sponsorship is available.\nWe cannot sponsor for this job.", "No"),  # one "no" counts more
         ("Will you require visa sponsorship?", "Not stated"),  # a question of the form
+        ("Do you need our company to sponsor your visa?", "Not stated"),
         ("Security analyst in Dallas.", "Not stated"),
     ],
 )
