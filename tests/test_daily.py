@@ -4,10 +4,14 @@ import csv
 import gzip
 import io
 import json
+import threading
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from conftest import wait_for
 
-from jobscanner import page_data, scanner, storage
+from jobscanner import alerts, applying, jobs, page_data, scanner, scans, storage
 
 
 def job(link, source="https://a.example/jobs", **more):
@@ -24,11 +28,11 @@ def job(link, source="https://a.example/jobs", **more):
     }
 
 
-def write(folder, name, *jobs, fields=scanner.JOB_FIELDS):
+def write(folder, name, *found, fields=scanner.JOB_FIELDS):
     text = io.StringIO()
     writer = csv.DictWriter(text, fields)
     writer.writeheader()
-    writer.writerows(jobs)
+    writer.writerows(found)
     storage.save(folder / name, text.getvalue(), "utf-8-sig")
 
 
@@ -164,3 +168,143 @@ def test_a_list_from_before_the_new_columns_still_works(profiles):
     write(profiles / "folder-bob", "jobs.csv", row, fields=old)
     assert len(page_data.data("bob")["jobs"]) == 1
     assert page_data.lists_csv(profiles / "folder-bob")
+
+
+# ---------- after applying ----------
+
+
+def test_a_job_can_be_followed_after_applying(profiles, client):
+    link = "https://a.example/jobs/11111"
+    write(profiles / "folder-bob", "jobs.csv", job(link))
+    bob = client()
+    assert bob.login("bob")
+    step = {"link": link, "state": "Interview", "note": 'Call with Kim, "soon"\nsecond line', "follow_up": "2026-02-01"}
+    assert json.loads(bob.post("/track", step).body)["error"], "not applied yet"
+    bob.post("/mark", {"link": link, "state": "Applied"})
+    assert json.loads(bob.post("/track", step).body) == {"error": ""}
+    kept = bob.data()["applied"][0]
+    assert (kept["marked"], kept["note"], kept["follow up"]) == ("Interview", step["note"], "2026-02-01")
+    assert applying.sent_keys(profiles / "folder-bob"), "it still counts as applied, so it is never applied to again"
+    assert bob.data()["jobs"] == []
+    for wrong in ({"state": "Closed"}, {"follow_up": "tomorrow"}, {"note": "x" * 2001}, {"note": 5}):
+        assert bob.post("/track", {**step, **wrong}).status == 400
+
+
+# ---------- alerts ----------
+
+
+@pytest.fixture
+def phone(monkeypatch):
+    """Takes the messages instead of ntfy."""
+    got = []
+
+    class Ntfy(BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Ntfy)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(alerts, "SERVER", f"http://127.0.0.1:{server.server_port}")
+    yield got
+    server.shutdown()
+    server.server_close()
+
+
+def test_alerts_are_off_until_the_person_turns_them_on(profiles, client, phone):
+    folder = profiles / "folder-bob"
+    assert alerts.alert(folder, "1 new job.") == "" and phone == []
+    ann, bob = client(), client()
+    assert ann.login("ann") and bob.login("bob")
+    assert json.loads(ann.post("/alerts?profile=bob", {"on": True}).body)["error"], "not even the owner can do it for somebody"
+    assert json.loads(bob.post("/alerts", {"on": True}).body) == {"error": ""}
+    topic = bob.data()["apply"]["alerts"]
+    assert phone == [{"topic": topic, "title": "Job scanner", "message": "Alerts are on."}] and len(topic) > 30
+    assert topic not in ann.get("/data?profile=bob").body.decode()
+    bob.post("/alerts", {"on": False})
+    alerts.alert(folder, "1 new job.")
+    assert len(phone) == 1
+
+
+def test_an_alert_that_cannot_be_sent_stops_nothing(profiles, client):
+    bob = client()
+    assert bob.login("bob")
+    assert "could not be sent" in json.loads(bob.post("/alerts", {"on": True}).body)["error"]
+    assert bob.data()["apply"]["alerts"] == ""
+
+
+def test_new_jobs_counts_like_the_page(profiles):
+    folder = profiles / "folder-bob"
+    more = [{"years": "3"}, {"years": "7"}, {"requires": "US citizenship"}, {"status": "SEEN"}, {}]
+    write(folder, "jobs.csv", *[job(f"https://a.example/jobs/{n + 10000}", **one) for n, one in enumerate(more)])
+    assert jobs.new_jobs(folder) == 2
+    storage.change_settings(folder, {"filters": {"from": "5", "years": "20", "requires": "any"}})
+    assert jobs.new_jobs(folder) == 3
+    copy = job("https://b.example/x/22222", "https://b.example/list")
+    write(folder, "jobs.csv", job("https://a.example/jobs/11111"), copy)
+    assert jobs.new_jobs(folder) == 1, "a copy on another site is not one more job"
+    write(folder, "jobs.csv", *[job(f"https://a.example/jobs/{n + 10000}", **one) for n, one in enumerate(more)])
+    storage.change_settings(folder, {"filters": {"from": "0", "years": "3", "exact": "yes", "requires": "no"}})
+    assert jobs.new_jobs(folder) == 2
+
+
+@pytest.mark.parametrize("problem, text", [("", "1 new job."), ("The last scan failed: no browser", "The last scan had a problem.")])
+def test_a_scan_sends_an_alert(profiles, phone, run_loop, monkeypatch, problem, text):
+    folder = profiles / "folder-bob"
+    storage.change_settings(folder, {"alerts": "jobs-test"})
+
+    def scan(folder):
+        if not problem:
+            write(folder, "jobs.csv", job("https://a.example/jobs/11111"))
+        return problem
+
+    monkeypatch.setattr(scans, "run_scan", scan)
+    scans.asked.append(folder)
+    run_loop(scans, scans.run_scans)
+    wait_for(lambda: phone)
+    assert phone[0]["message"].startswith(text)
+
+
+# ---------- pausing and deleting a profile ----------
+
+
+def test_a_paused_person_is_logged_out_and_nothing_runs(profiles, client):
+    ann, bob = client(), client()
+    assert ann.login("ann") and bob.login("bob")
+    assert json.loads(bob.post("/pause-profile", {"name": "cat", "on": True}).body)["error"] == "Only the owner can do that."
+    assert json.loads(ann.post("/pause-profile", {"name": "ann", "on": True}).body)["error"], "the owner stays"
+    scans.asked.append(profiles / "folder-bob")
+    assert json.loads(ann.post("/pause-profile", {"name": "bob", "on": True}).body) == {"error": ""}
+    assert bob.get("/data").status == 403 and not client().login("bob") and scans.asked == []
+    worked = []
+    storage.for_everyone(worked.append)
+    assert profiles / "folder-bob" not in worked and len(worked) == 2
+    assert ann.data()["paused"] == ["bob"] and ann.data("?profile=bob")["name"] == "bob"
+    ann.post("/pause-profile", {"name": "bob", "on": False})
+    assert client().login("bob")
+
+
+def test_a_profile_is_deleted_only_when_sure_and_after_a_backup(profiles, client):
+    folder = profiles / "folder-bob"
+    write(folder, "jobs.csv", job("https://a.example/jobs/11111"))
+    ann = client()
+    assert ann.login("ann")
+
+    def delete(again="bob"):
+        return json.loads(ann.post("/delete-profile", {"name": "bob", "again": again}).body)["error"]
+
+    assert delete() == "Pause this profile first."
+    ann.post("/pause-profile", {"name": "bob", "on": True})
+    assert delete("bo") == "Type the username to confirm." and folder.exists()
+    applying.apply_threads.add(folder)
+    assert "still running" in delete() and folder.exists()
+    applying.apply_threads.clear()
+    assert delete() == "" and not folder.exists()
+    assert list(storage.users()) == ["ann", "cat"] and not client().login("bob")
+    with zipfile.ZipFile(next((profiles.parent / "backups").glob("*.zip"))) as copy:
+        assert "folder-bob/jobs.csv" in copy.namelist()

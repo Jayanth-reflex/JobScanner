@@ -14,7 +14,7 @@ HERE = Path(__file__).parent.parent
 WEB = Path(__file__).parent / "web"  # the pages
 PROFILES = HERE / "profiles"
 USERS = PROFILES / "users.json"
-SETTINGS = {"hours": 0, "last": "", "problem": "", "filters": {}, "one_resume": False}
+SETTINGS = {"hours": 0, "last": "", "problem": "", "filters": {}, "one_resume": False, "alerts": ""}
 cache = {}
 save_lock = threading.RLock()
 log = logging.getLogger("dashboard")  # goes to profiles/dashboard.log
@@ -84,8 +84,10 @@ def users():
 
 
 def for_everyone(work):
-    """Runs work(folder) for each profile. A problem of one person must not stop the others."""
+    """Runs work(folder) for each profile that is not paused. A problem of one person must not stop the others."""
     for person in users().values():
+        if person.get("paused"):
+            continue
         folder = PROFILES / person["folder"]
         try:
             work(folder)

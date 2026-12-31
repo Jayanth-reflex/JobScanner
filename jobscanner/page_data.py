@@ -9,8 +9,8 @@ from jobscanner import scans, storage
 from jobscanner.apply import REASONS
 from jobscanner.applying import now_applying, resume_choices, sent_keys
 from jobscanner.job_resumes import made_text, resume_state
-from jobscanner.jobs import area, job_id, keys_in, open_jobs
-from jobscanner.scanner import JOB_FIELDS, US_PATTERN, job_keys, squash, words
+from jobscanner.jobs import MARKED_FIELDS, area, job_id, keys_in, one_of_each, open_jobs
+from jobscanner.scanner import job_keys
 from jobscanner.scans import CLOCK, LOCATION, asked, missing, next_scan
 from jobscanner.storage import applications, apply_settings, lines, load, read, rows, settings, users
 
@@ -31,6 +31,7 @@ def apply_data(folder):
     choices = resume_choices(folder)
     default = s["default"] if any(c["id"] == s["default"] for c in choices) else ""
     return {
+        "alerts": settings(folder)["alerts"],
         "test": s["test"],
         "resumes": choices,
         "default": default,
@@ -62,34 +63,10 @@ def apply_data(folder):
     }
 
 
-def same_job(j):
-    """What a job has in common with its copy on another site, or nothing when the page does not say enough."""
-    if not j["company"] or area(j["location"]) == "State not shown":
-        return None
-    city = re.sub(US_PATTERN, " ", j["location"])
-    return squash(j["company"]), tuple(sorted(words(j["job title"]))), area(j["location"]), tuple(sorted(words(city)))
-
-
-def one_of_each(folder, jobs):
-    """A job that stands on two sites is shown once, with a link to its copy. The selected one comes first."""
-    marked = {same_job(row): row for name in ("applied.csv", "not_interested.csv") for row in rows(folder / name)}
-    shown = {}
-    for j in sorted(jobs, key=lambda j: not j["selected"]):
-        same = same_job(j)
-        first = same and shown.get(same)
-        if first and first["source link"] != j["source link"] and not j["selected"]:
-            first["also"].append(j["direct link"])
-            continue
-        twin = marked.get(same) if same else None
-        j = {**j, "also": [], "twin": twin["marked"] if twin and twin["source link"] != j["source link"] else ""}
-        shown[same or j["direct link"]] = shown.get(same or j["direct link"], j)
-        yield j
-
-
 def lists_csv(folder):
     """All jobs of a person as one table, for Excel."""
     text = io.StringIO()
-    writer = csv.DictWriter(text, ["list", *JOB_FIELDS, "marked", "date marked"], extrasaction="ignore")
+    writer = csv.DictWriter(text, ["list", *MARKED_FIELDS], extrasaction="ignore")
     writer.writeheader()
     for name, found in (
         ("Open", open_jobs(folder)),

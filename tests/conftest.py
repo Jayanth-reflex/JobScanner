@@ -1,5 +1,6 @@
 """Shared tools. Every test gets its own temporary profiles folder, made-up people, and web pages that exist only on this computer."""
 
+import contextlib
 import http.client
 import json
 import socket
@@ -16,7 +17,7 @@ from playwright.sync_api import sync_playwright
 PROJECT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT))
 
-from jobscanner import accounts, applying, job_resumes, scanner, scans, server, storage  # noqa: E402
+from jobscanner import accounts, alerts, applying, job_resumes, scanner, scans, server, storage  # noqa: E402
 from jobscanner import apply as apply_module  # noqa: E402
 
 PASSWORDS = {"ann": "ann-password-1", "bob": "bob-password-1", "cat": "cat-password-1"}  # ann is the owner
@@ -56,6 +57,7 @@ def profiles(tmp_path, monkeypatch, people):
     monkeypatch.setattr(storage, "PROFILES", folder)
     monkeypatch.setattr(storage, "USERS", folder / "users.json")
     monkeypatch.setattr(scanner, "HERE", tmp_path)
+    monkeypatch.setattr(alerts, "SERVER", "http://127.0.0.1:9")  # no test sends a real alert
     for kept in MEMORY:
         kept.clear()
     for person in people.values():
@@ -321,3 +323,43 @@ def clock(monkeypatch):
     clock = Clock()
     monkeypatch.setattr(accounts, "time", clock)
     return clock
+
+
+# ---------- background loops ----------
+
+
+def wait_for(what, seconds=10):
+    end = time.time() + seconds
+    while not what() and time.time() < end:
+        time.sleep(0.05)
+    assert what()
+
+
+@pytest.fixture
+def run_loop(monkeypatch):
+    """Runs an endless loop of the dashboard, and ends it with the test, so that it never works on the profiles of the next test."""
+    over, threads = threading.Event(), []
+
+    class Time:
+        time = staticmethod(time.time)
+
+        @staticmethod
+        def sleep(seconds):
+            if over.wait(min(seconds, 0.2)):
+                raise SystemExit
+
+    def run(module, loop):
+        monkeypatch.setattr(module, "time", Time)
+
+        def until_over():
+            with contextlib.suppress(SystemExit):
+                loop()
+
+        threads.append(threading.Thread(target=until_over, daemon=True))
+        threads[-1].start()
+
+    yield run
+    over.set()
+    for thread in threads:
+        thread.join(5)
+        assert not thread.is_alive()

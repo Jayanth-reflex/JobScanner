@@ -24,6 +24,7 @@ The PC must stay on and awake. Set sleep to "Never" in Windows under Settings > 
 ## People and passwords
 
 - Only people with a profile can log in. There is no sign-up. The owner adds a person with "Add profile" in the "Profile" menu, also from a phone. `add-profile.bat` does the same on this PC, and gives someone a new password if they forgot it.
+- The owner can pause a profile in the same window: that person cannot log in, and no scans or applications run. A paused profile can be deleted. A backup is made first, so the backups keep the data for up to 14 more days.
 - Passwords need at least 10 characters and are stored hashed. After 5 wrong passwords a username is locked for 15 minutes, on the web link only for the address that guessed. An address is locked after 10 wrong passwords, and a username on the web link after 20 from all addresses together.
 - Everyone sees only their own profile. Only the owner can choose another one, in the "Profile" menu. My details, resumes for auto-apply and saved answers are never shown to anyone else on the page, also not to the owner.
 - A login ends after 24 hours, when the password changes, and when the job scanner restarts. Log out on a device that other people use.
@@ -57,6 +58,10 @@ Close the job scanner on both PCs. Copy the `profiles` folder from the old PC in
 - A job that the site confirms leaves "Selected jobs" by itself and moves to the "Applied" tab.
 - After each sent application, a small picture of the page after sending is shown in the "Applied" tab. It opens once and is then deleted. If nobody opens it, it is deleted after the next scan or after 24 hours. If the folder is in OneDrive, its recycle bin can keep deleted files for a while.
 
+## Phone alerts
+
+Alerts are off until you turn them on under "Phone alerts" in the "Profile" menu. They tell you about new jobs that fit your filters, a scan with a problem, and an application that needs you. The messages go through the free app and service [ntfy](https://ntfy.sh). They only say how many, such as "3 new jobs", never which job, company or person. Each person has a long secret topic name, and whoever knows it can read the messages.
+
 ## Good to know
 
 - "Scan settings" has the links, job roles, bad links and schedule. Each job role is a bubble, and its ✕ removes it.
@@ -67,6 +72,10 @@ Close the job scanner on both PCs. Copy the `profiles` folder from the old PC in
 - Jobs that show no location or no years are kept. The list starts with 0 to under 5 years and no citizenship or clearance, until you change those filters. "Under 5 years" shows every job below 5, "Only 5 years" shows just the jobs that ask for exactly 5. The bar changes the number.
 - The round button next to a job keeps it under "Selected jobs". Click it again to take the job out.
 - The ✕ next to a job means "Not interested". Later scans do not show it again. "Put back" in the "Not interested" list under the results brings it back.
+- A job that stands on two of your sites is shown once. The ⋯ has the link to the other site.
+- "Track" in the "Applied" tab keeps what happened after applying: Interview, Offer or Rejected, a note, and a day to follow up.
+- "Download my jobs for Excel" in the "Profile" menu saves all your lists as one table.
+- The posting date and the pay are shown when the job page states them.
 - The ⋯ next to a job has "Applied", "Closed" and more about the job. "Scan details" at the bottom has the numbers of each scan.
 - "Selected jobs" shows the full description of each job, with a button to copy it. "Make with the converter" turns resume text into Word and PDF, and "Upload resume" takes a file you already have. The switch at the top chooses one resume for all jobs or one for each job.
 - "Stop scan" ends your running scan and keeps the jobs found so far. A scan that shows no progress for 30 minutes is ended by itself. The top of the page says when the last scan failed, and why. `profiles\dashboard.log` has the details.

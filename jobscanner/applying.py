@@ -15,9 +15,10 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from jobscanner.alerts import alert
 from jobscanner.apply import NEEDS_YOU, Halt, apply, detail
 from jobscanner.job_resumes import keep_sent, made, made_text
-from jobscanner.jobs import job_id, mark, open_jobs
+from jobscanner.jobs import APPLIED, job_id, mark, open_jobs
 from jobscanner.scanner import job_keys, launch
 from jobscanner.storage import applications, apply_settings, change_application, for_everyone, load, report, rows, save_lock, store
 
@@ -91,7 +92,7 @@ def sent_keys(folder):
     done = [
         a["row"] for a in applications(folder)["jobs"].values() if a["clicked"] or a["status"] in ("Applied", "Unconfirmed") or a["reason"] == "Already applied"
     ]
-    done += [row for row in rows(folder / "applied.csv") if row["marked"] == "Applied"]
+    done += [row for row in rows(folder / "applied.csv") if row["marked"] in APPLIED]
     return set().union(*map(job_keys, done))
 
 
@@ -240,7 +241,7 @@ def apply_one(browser, folder, job):
 
 
 def finish(folder, job, done):
-    """Saves how the application ended."""
+    """Saves how the application ended. Returns the status."""
     result, a = done["result"], applications(folder)["jobs"][job]
     status = (
         "Applied"
@@ -272,10 +273,12 @@ def finish(folder, job, done):
             keep_sent(folder, job, "Applied")
         except OSError as error:
             change_application(folder, job, detail=f"{done['detail']} The list applied.csv could not be changed: {error}")
+    return status
 
 
 def apply_queue(folder):
     """Applies to the queued jobs of one person, one after the other."""
+    needs = 0
     try:
         while job := next((job for job, a in applications(folder)["jobs"].items() if a["status"] == "Queued"), None):
             if time.time() - last_applied.get(folder, 0) < APPLY_PAUSE:
@@ -303,10 +306,12 @@ def apply_queue(folder):
                     "sent": {},
                     "clicked": clicked,
                 }
-            finish(folder, job, done)
+            needs += finish(folder, job, done) in ("Waiting for answer", "Needs you", "Unconfirmed")
             stopped.discard(folder)
             go_on(folder)  # an answer given in the meantime
             last_applied[folder] = time.time()
+        if needs:
+            alert(folder, "1 application needs you." if needs == 1 else f"{needs} applications need you.")
     except Exception as error:  # look_for_jobs sorts out the job that was being filled
         report(f"Applying, {folder.name}", error)
     finally:

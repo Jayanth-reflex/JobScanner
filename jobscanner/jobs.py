@@ -6,8 +6,12 @@ import io
 import re
 from datetime import datetime
 
-from jobscanner.scanner import JOB_FIELDS, STATE_CODE, STATES, job_keys, link_key, words
-from jobscanner.storage import applications, change_application, lines, rows, save, save_lock
+from jobscanner.scanner import JOB_FIELDS, STATE_CODE, STATES, US_PATTERN, job_keys, link_key, squash, words
+from jobscanner.storage import applications, change_application, lines, rows, save, save_lock, settings
+
+APPLIED = ("Applied", "Interview", "Offer", "Rejected")  # Closed is not in here, because nothing was sent
+MOST_YEARS = 20  # the right end of the experience bar, which means no limit
+MARKED_FIELDS = JOB_FIELDS + ["marked", "date marked", "note", "follow up"]
 
 
 def change_list(path, pasted, remove):
@@ -62,6 +66,14 @@ def open_jobs(folder, name="jobs.csv"):
     return [job for job in rows(folder / name) if not job_keys(job) & marked]
 
 
+def write_marked(file, jobs):
+    text = io.StringIO()
+    writer = csv.DictWriter(text, MARKED_FIELDS)
+    writer.writeheader()
+    writer.writerows(jobs)
+    save(file, text.getvalue(), "utf-8-sig")
+
+
 def mark(folder, link, state, name="applied.csv"):
     """Save a job in this file with its state, such as Applied, or take it out when state is empty."""
     with save_lock:
@@ -73,12 +85,63 @@ def mark(folder, link, state, name="applied.csv"):
         saved = [row for row in saved if not job_keys(row) & job_keys(job)]
         if state:
             saved.append({**job, "marked": state, "date marked": datetime.now().strftime("%Y-%m-%d %H:%M")})
-        text = io.StringIO()
-        writer = csv.DictWriter(text, JOB_FIELDS + ["marked", "date marked"])
-        writer.writeheader()
-        writer.writerows(saved)
-        save(folder / name, text.getvalue(), "utf-8-sig")
+        write_marked(folder / name, saved)
         return True
+
+
+def track(folder, link, state, note, follow_up):
+    """Saves what happened after applying. Returns whether the job is in the list of applied jobs."""
+    with save_lock:
+        saved = rows(folder / "applied.csv")
+        job = next((row for row in saved if row["direct link"] == link and row["marked"] in APPLIED), None)
+        if job:
+            job.update({"marked": state, "note": note, "follow up": follow_up})
+            write_marked(folder / "applied.csv", saved)
+        return bool(job)
+
+
+def same_job(j):
+    """What a job has in common with its copy on another site, or nothing when the page does not say enough."""
+    if not j["company"] or area(j["location"]) == "State not shown":
+        return None
+    city = re.sub(US_PATTERN, " ", j["location"])
+    return squash(j["company"]), tuple(sorted(words(j["job title"]))), area(j["location"]), tuple(sorted(words(city)))
+
+
+def one_of_each(folder, jobs):
+    """A job that stands on two sites is shown once, with a link to its copy. The selected one comes first."""
+    marked = {same_job(row): row for name in ("applied.csv", "not_interested.csv") for row in rows(folder / name)}
+    shown = {}
+    for j in sorted(jobs, key=lambda j: not j.get("selected")):
+        same = same_job(j)
+        first = same and shown.get(same)
+        if first and first["source link"] != j["source link"] and not j.get("selected"):
+            first["also"].append(j["direct link"])
+            continue
+        twin = marked.get(same) if same else None
+        j = {**j, "also": [], "twin": twin["marked"] if twin and twin["source link"] != j["source link"] else ""}
+        shown[same or j["direct link"]] = shown.get(same or j["direct link"], j)
+        yield j
+
+
+def new_jobs(folder):
+    """How many jobs the last scan found that are new and fit the filters of the person, like the page counts them."""
+    chosen = {"from": "0", "years": "5", "exact": "", "requires": "no", "sponsor": "any", **settings(folder)["filters"]}
+    least, under = int(chosen["from"]), int(chosen["years"])
+
+    def fits(job):
+        years = int(job["years"] or -1)
+        if chosen["exact"]:
+            right = years == under or years > under == MOST_YEARS
+        else:
+            right = years >= least and (years < under or under == MOST_YEARS)
+        return (
+            (right or years < 0)
+            and (chosen["requires"] == "any" or not job["requires"])
+            and (chosen["sponsor"] == "any" or job["sponsorship"] == chosen["sponsor"])
+        )
+
+    return sum(job["status"] == "NEW" and fits(job) for job in one_of_each(folder, open_jobs(folder)))
 
 
 def job_id(job):

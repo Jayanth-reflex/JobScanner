@@ -15,12 +15,26 @@ from urllib.parse import parse_qs, quote
 
 from playwright.sync_api import Error as PlaywrightError
 
-from jobscanner import scans, storage
-from jobscanner.accounts import THIS_PC, add_profile, change_password, first_welcome, log_in, sessions, start_session, who
+from jobscanner import job_resumes, scans, storage
+from jobscanner.accounts import (
+    THIS_PC,
+    add_profile,
+    another_person,
+    change_password,
+    delete_profile,
+    first_welcome,
+    log_in,
+    pause_profile,
+    sessions,
+    start_session,
+    who,
+)
+from jobscanner.alerts import turn_alerts
 from jobscanner.applying import (
     FILE_START,
     LIST_DETAILS,
     TEXT_DETAILS,
+    apply_threads,
     drop_picture,
     drop_upload,
     go_on,
@@ -31,8 +45,9 @@ from jobscanner.applying import (
     stop_applying,
     watching,
 )
+from jobscanner.backup import back_up
 from jobscanner.job_resumes import convert_resume, description_file, keep_sent, made, made_text, problems, resume_of
-from jobscanner.jobs import change_list, dismiss, find_job, job_id, mark, open_jobs
+from jobscanner.jobs import APPLIED, change_list, dismiss, find_job, job_id, mark, open_jobs, track
 from jobscanner.page_data import apply_data, data, lists_csv
 from jobscanner.scans import HOURS, asked, missing, stop_scan
 from jobscanner.storage import WEB, Damaged, applications, apply_settings, change_application, change_settings, load, log, read, report, save_lock, store, users
@@ -66,7 +81,8 @@ class Handler(BaseHTTPRequestHandler):
     def people(self):
         """Who is logged in, and for the owner the profiles to choose from."""
         me = users()[self.user]
-        return {"me": me["name"], "people": [person["name"] for person in users().values()] if me["owner"] else []}
+        seen = users().values() if me["owner"] else []
+        return {"me": me["name"], "people": [p["name"] for p in seen], "paused": [p["name"] for p in seen if p.get("paused")]}
 
     def do_GET(self):
         self.guarded(self.get)
@@ -195,6 +211,15 @@ class Handler(BaseHTTPRequestHandler):
                     folder, job, status="Failed" if tried["by_hand"] in ("Queued", "Filling", "Waiting for answer") else tried["by_hand"], by_hand=""
                 )
             return {"error": ""}
+        if self.path == "/track":
+            state, note, follow_up = ask["state"], ask["note"], ask["follow_up"]
+            if state not in APPLIED or not isinstance(note, str) or len(note) > 2000 or not re.fullmatch(r"(\d{4}-\d\d-\d\d)?", follow_up):
+                raise ValueError
+            return {"error": "" if track(folder, ask["link"], state, note.strip(), follow_up) else "This job is no longer in the list."}
+        if self.path == "/alerts":
+            if not isinstance(ask["on"], bool):
+                raise ValueError
+            return {"error": turn_alerts(folder, ask["on"]) if self.profile == self.user else "Only this person can do that."}
         if self.path == "/select":
             return {"error": "" if mark(folder, ask["link"], "Selected" if ask["on"] else "", "selected.csv") else "This job is no longer in the list."}
         if self.path == "/welcome":
@@ -242,6 +267,10 @@ class Handler(BaseHTTPRequestHandler):
                 if users()[self.user]["owner"] and self.profile == self.user
                 else "Only the owner can do that."
             }
+        if self.path in ("/pause-profile", "/delete-profile"):
+            if not users()[self.user]["owner"] or self.profile != self.user:
+                return {"error": "Only the owner can do that."}
+            return {"error": self.change_person(ask)}
         if self.path == "/scan":
             with save_lock:
                 if missing(folder):
@@ -253,6 +282,29 @@ class Handler(BaseHTTPRequestHandler):
             stop_scan(folder)
             return {"error": ""}
         raise ValueError
+
+    def change_person(self, ask):
+        """Pauses or deletes a profile. Returns an error message, or an empty text."""
+        person = another_person(ask["name"])
+        if not person:
+            return "This profile does not exist, or it is an owner."
+        folder = storage.PROFILES / person["folder"]
+        if self.path == "/pause-profile":
+            if not isinstance(ask["on"], bool):
+                raise ValueError
+            pause_profile(ask["name"], ask["on"])
+            if ask["on"]:
+                stop_scan(folder)
+                stop_applying(folder)
+            return ""
+        if not person.get("paused"):
+            return "Pause this profile first."
+        if ask["again"].strip().lower() != ask["name"].lower():
+            return "Type the username to confirm."
+        if folder == scans.scanning or folder in apply_threads or job_resumes.working and job_resumes.working[0] == folder:
+            return "Something is still running for this profile. Try again in a minute."
+        back_up(again=True)
+        return delete_profile(ask["name"])
 
     def change_applying(self, folder, ask):
         """Returns an error message, or an empty text."""

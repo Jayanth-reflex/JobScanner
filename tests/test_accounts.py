@@ -24,6 +24,10 @@ CHANGE = [
     "/add-profile",
     "/scan",
     "/stop-scan",
+    "/track",
+    "/alerts",
+    "/pause-profile",
+    "/delete-profile",
 ]
 CHANGE_APPLY = [
     "/apply-start",
@@ -68,6 +72,9 @@ BODY = {
     "key": "why",
     "content": "JVBERi0xLjQ=",
     "id": UPLOAD,
+    "note": "intruder",
+    "follow_up": "",
+    "again": "intruder",
 }
 
 

@@ -111,7 +111,10 @@ th, td { text-align:left; padding:9px 12px 9px 0; border-bottom:1px solid var(--
 th { color:var(--muted); font-weight:500; white-space:nowrap; } th button { all:unset; cursor:pointer; } th button:focus-visible { outline:2px solid var(--blue); }
 a { color:var(--link); } td:last-child { font-variant-numeric:tabular-nums; }
 .tag { border:1px solid var(--edge); border-radius:20px; padding:1px 9px; font-size:12px; color:var(--muted); white-space:nowrap; }
-.tag.Applied { background:var(--good); border-color:var(--good); color:var(--surface); font-weight:600; }
+.tag.due { background:var(--signal); border-color:var(--signal); color:#10252c; font-weight:600; }
+.track { align-items:flex-start; } .track textarea { min-height:60px; } .track :is(select, input) { flex:0 1 180px; }
+#profile-list td:last-child { width:60%; text-align:right; }
+:is(.tag.Applied, .tag.Interview, .tag.Offer) { background:var(--good); border-color:var(--good); color:var(--surface); font-weight:600; }
 /* the two pages of the dashboard. The tabs stay in view while the list scrolls */
 html { scroll-padding-top:76px; }
 #tabs { position:sticky; top:0; z-index:2; display:flex; gap:6px; margin-bottom:22px; padding-top:10px; background:var(--band); box-shadow:0 0 0 100vmax var(--band); clip-path:inset(0 -100vmax); }
@@ -205,9 +208,10 @@ dialog h2 { margin:0; padding:18px 70px 10px 20px; font-size:22px; overflow-wrap
   <h3>You</h3>
   <button id="details-button" type="button" aria-expanded="false" aria-controls="details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg><span>My details</span></button>
   <button id="applying-button" type="button" aria-expanded="false" aria-controls="applying"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l7 3 3 7zM10 14l5-5"/></svg><span>Auto-apply</span><b></b></button>
+  <button id="alerts-button" type="button" aria-expanded="false" aria-controls="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><span>Phone alerts</span><b></b></button>
   <button id="export" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg><span>Download my jobs for Excel</span></button>
   <button id="password-button" type="button" aria-expanded="false" aria-controls="password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>Change password</span></button>
-  <button id="new-profile-button" type="button" aria-expanded="false" aria-controls="new-profile" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M19 8v6M16 11h6"/></svg><span>Add profile</span></button>
+  <button id="new-profile-button" type="button" aria-expanded="false" aria-controls="new-profile" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M19 8v6M16 11h6"/></svg><span>Add, pause or delete profiles</span></button>
   <button id="theme" type="button" role="switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Dark mode</span></button>
   <button id="logout" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"/></svg><span>Log out</span></button></div></header>
 <nav id="tabs" aria-label="Pages"><button id="jobs-button" type="button" aria-current="page">All jobs <b></b></button><button id="selected-button" type="button">Selected jobs <b></b></button><button id="applied-button" type="button">Applied <b></b></button><button id="missed-button" type="button">Not applied <b></b></button></nav>
@@ -233,12 +237,18 @@ dialog h2 { margin:0; padding:18px 70px 10px 20px; font-size:22px; overflow-wrap
   <input id="password-again" type="password" autocomplete="new-password" placeholder="New password again" aria-label="New password again" required>
   <button>Save</button><span id="password-message" role="status"></span></form>
 </section>
-<section id="new-profile" class="panel" hidden><h2>Add profile</h2>
+<section id="new-profile" class="panel" hidden><h2>Profiles</h2>
+  <div class="entries" id="profile-list"></div><p id="profile-message" role="status"></p>
+  <h3>Add profile</h3>
   <p class="empty">A new person starts with empty lists and sees only their own profile. You can open it in the "Profile" menu. 10 or more characters make a password hard to guess.</p>
   <form class="filters" id="new-profile-form"><input id="new-profile-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" aria-label="Username" required>
   <input id="new-profile-password" type="password" autocomplete="new-password" minlength="10" placeholder="Password, at least 10 characters" aria-label="Password, at least 10 characters" required>
   <input id="new-profile-again" type="password" autocomplete="new-password" placeholder="Password again" aria-label="Password again" required>
   <button>Add profile</button><span id="new-profile-message" role="status"></span></form>
+</section>
+<section id="alerts" class="panel" hidden><h2>Phone alerts</h2>
+  <p class="empty">Get a message on your phone when a scan finds new jobs that fit your filters, when a scan has a problem, or when an application needs you. It only says how many, never which job, company or person. The messages go through ntfy.sh, a free outside service.</p>
+  <div id="alerts-how"></div><p id="alerts-message" role="status"></p>
 </section>
 <section id="bad" class="panel" hidden><h2>Bad links in the latest results</h2>
   <h3 id="bad-jobs-name"></h3><div class="scroll bad" id="bad-jobs"></div>
@@ -619,8 +629,20 @@ function draw() {
     el('div', {className: 'facts'}, ...[j.years ? j.years + '+ years' : 'Years not stated', j.requires && 'needs ' + j.requires, visa[j.sponsorship], j.pay, j.posted && 'posted ' + dateOnly(j.posted)].filter(Boolean).map(fact => el('span', {}, fact))),
     resume(j), made(j), j.resume.id === shownText ? textBox : '');
   $('selected').replaceChildren(...(selected.length ? sorted(selected).map(card) : [el('p', {className: 'empty'}, 'Nothing here yet. Click the round button next to a job to keep it here.')]));
-  table($('applied'), heads('applied', ['Marked', 'date marked']), lists.applied.map(j => [...cells(j),
-    el('span', {}, el('span', {className: 'tag ' + j.marked}, j.marked), ' ' + when(j['date marked'])), act(j, 'Open again', '')]),
+  const today = new Date().toLocaleDateString('sv'), due = j => j['follow up'] && j['follow up'] <= today;  // sv writes 2026-01-31
+  $('applied-button').classList.toggle('some', applied.some(due));
+  table($('applied'), heads('applied', ['Marked', 'date marked']), lists.applied.map(j => {
+    const url = j['direct link'], open = trackOf === url, sent = j.marked !== 'Closed';
+    const more = el('button', {type: 'button', onclick: () => openTrack(j)}, 'Track');
+    more.setAttribute('aria-label', 'Track: ' + j['job title']);
+    more.setAttribute('aria-expanded', open);
+    more.dataset.key = 'track ' + encodeURI(url);
+    const back = act(j, 'Open again', '');
+    if (j.note) back.onclick = () => { back.textContent = 'Really? This deletes your note'; back.onclick = () => mark(url, ''); };
+    return Object.assign([...cells(j), el('span', {}, el('span', {className: 'tag ' + j.marked}, j.marked), ' ' + when(j['date marked']),
+      j['follow up'] ? el('div', {}, el('span', {className: 'tag' + (due(j) ? ' due' : '')}, 'Follow up ' + dateOnly(j['follow up']))) : ''), el('span', {}, sent ? more : '', back)],
+      {more: open && sent ? trackBox : j.note ? el('div', {className: 'extra'}, j.note) : null});
+  }),
     applied.length ? 'No jobs match these filters.' : 'Nothing here yet. Click ⋯ next to a job, then Applied or Closed, to move it here.');
   table($('dismissed'), heads('dismissed', ['Removed', 'date marked']), lists.dismissed.map(j => {
     const back = el('button', {type: 'button', onclick: () => send('/dismiss', {link: j['direct link'], on: false})}, 'Put back');
@@ -628,6 +650,8 @@ function draw() {
     return [...cells(j), when(j['date marked']), back];
   }), dismissed.length ? 'No jobs match these filters.' : 'Nothing here yet. Click ✕ next to a job, and later scans will not show it again.');
   drawApplying();
+  drawAlerts();
+  drawProfiles();
   textBox.scrollTop = scrolled;
   if (focused) document.querySelector(`[data-key="${focused}"]`)?.focus();
 
@@ -745,7 +769,7 @@ async function showText(j) {
   } catch (e) { $('offline').hidden = false; }
 }
 // Only one of these is open at a time. An empty id closes them all.
-const PANELS = ['links', 'roles', 'bad', 'details', 'applying', 'settings', 'password', 'new-profile'];
+const PANELS = ['links', 'roles', 'bad', 'details', 'applying', 'settings', 'password', 'new-profile', 'alerts'];
 function showPanel(open) {
   for (const id of PANELS) {
     $(id).hidden = id !== open;
@@ -852,6 +876,52 @@ async function send(path, body) {
   $('not-saved').textContent = error;
   await update();
   return error;
+}
+// What happened after applying. One box for all jobs, moved below the open one, so typed text stays when the list is drawn again.
+let trackOf = '';
+const trackBox = el('div', {className: 'extra track'},
+  el('select', {id: 'track-state', 'aria-label': 'What happened'}, ...['Applied', 'Interview', 'Offer', 'Rejected'].map(s => el('option', {value: s}, s))),
+  el('label', {}, 'Follow up on ', el('input', {id: 'track-date', type: 'date'})), el('textarea', {id: 'track-note', maxLength: 2000, placeholder: 'Note, such as who you talked to', 'aria-label': 'Note'}),
+  el('button', {id: 'track-save', type: 'button', onclick: saveTrack}, 'Save'));
+for (const field of trackBox.querySelectorAll('[id]')) field.dataset.key = field.id;
+function openTrack(j) {
+  trackOf = trackOf === j['direct link'] ? '' : j['direct link'];
+  const [state, date, note] = trackBox.querySelectorAll('select, input, textarea');
+  state.value = j.marked; date.value = j['follow up'] || ''; note.value = j.note || '';
+  draw();
+}
+async function saveTrack() {
+  if (!await send('/track', {link: trackOf, state: $('track-state').value, note: $('track-note').value, follow_up: $('track-date').value})) { trackOf = ''; draw(); }
+}
+function drawAlerts() {
+  $('alerts-button').hidden = !info.apply;
+  if (!info.apply) return;
+  const topic = info.apply.alerts, turn = async (on, text) => { $('alerts-message').textContent = (await post('/alerts', {on})).error || text; await update(); };
+  $('alerts-button').querySelector('b').textContent = topic ? 'On' : 'Off';
+  if ($('alerts-how').dataset.topic === topic) return;
+  $('alerts-how').dataset.topic = topic;
+  $('alerts-how').replaceChildren(...(topic ? [
+    el('ol', {}, el('li', {}, 'Install the app ', link('https://ntfy.sh', 'ntfy'), ' on your phone. It is free and needs no account.'), el('li', {}, 'In the app tap +, and type this topic name: ', el('b', {}, topic)),
+      el('li', {}, 'Tap "Send a test". Keep the topic name to yourself, because whoever knows it can read the alerts.')),
+    el('p', {className: 'top'}, button('Send a test', () => turn(true, 'Sent.')), button('Turn alerts off', () => turn(false, 'Alerts are off.')))]
+    : [button('Turn alerts on', () => turn(true, ''), 'main')]));
+}
+function drawProfiles() {
+  const state = JSON.stringify([info.people, info.paused]);
+  if ($('profile-list').dataset.state === state) return;
+  $('profile-list').dataset.state = state;
+  const ask = async (path, body, text) => { $('profile-message').textContent = (await post(path, body)).error || text; await update(); };
+  table($('profile-list'), ['Name', ''].map(n => el('th', {scope: 'col'}, n)), info.people.filter(name => name !== info.me).map(name => {
+    const paused = info.paused.includes(name), row = el('span', {});
+    const remove = button('Delete', () => {
+      const again = el('input', {placeholder: `Type ${name} to confirm`, 'aria-label': `Type ${name} to confirm`, autocomplete: 'off'});
+      row.replaceChildren(el('p', {}, `This deletes all lists, resumes and answers of ${name}. The backups keep them for up to 14 more days.`), again, ' ',
+        button('Delete for good', () => ask('/delete-profile', {name, again: again.value}, `${name} is deleted.`)), button('Cancel', () => { $('profile-list').dataset.state = ''; draw(); }));
+      again.focus();
+    });
+    row.append(button(paused ? 'Let go on' : 'Pause', () => ask('/pause-profile', {name, on: !paused}, paused ? `${name} can log in again.` : `${name} is paused: no login, no scans.`)), ' ', paused ? remove : '');
+    return [el('span', {}, name + ' ', paused ? el('span', {className: 'tag'}, 'Paused') : ''), row];
+  }), 'No other profiles yet.');
 }
 // The one-time welcome. The server decides who gets it, and only once.
 async function welcome() {
