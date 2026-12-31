@@ -144,6 +144,16 @@ PAGES = {
         <div id=one>{FIELDS}</div><div id=two hidden><label>City<input name=city></label></div>
         <button type=button id=next onclick="one.hidden=true;two.hidden=false;n.textContent=2;next.hidden=true;send.hidden=false">Next</button>
         <button id=send hidden onclick="navigator.sendBeacon('/clicked')">Submit</button></form>"""),
+    "next": form(button="Next"),  # one page, and the button sends it although it does not say so
+    "save": form(button="Save and continue"),
+    "intro": job(f"""<p>Thank you for applying to Example Inc.</p><p>Step <b id=n>1</b> of 2</p><form method=post enctype=multipart/form-data action=/sent>
+        <div id=one>{FIELDS}</div><div id=two hidden><label>City<input name=city></label></div>
+        <button type=button id=next onclick="one.hidden=true;two.hidden=false;n.textContent=2;next.hidden=true;send.hidden=false">Next</button>
+        <button id=send hidden onclick="navigator.sendBeacon('/clicked')">Submit</button></form>"""),  # thanks before anything was sent
+    "late-thanks": job(f"""<p id=t hidden>Thank you for applying. One more page.</p><form method=post enctype=multipart/form-data action=/sent>
+        <div id=one>{FIELDS}</div><div id=two hidden><label>Visa type *<input name=visa required></label></div>
+        <button type=button id=next onclick="t.hidden=false;one.hidden=true;two.hidden=false;next.hidden=true;send.hidden=false">Next</button>
+        <button id=send hidden onclick="navigator.sendBeacon('/clicked')">Submit</button></form>"""),
     "captcha": form("<iframe title=reCAPTCHA src='/recaptcha/api2/anchor?size=normal' width=304 height=78></iframe>"),
     "login": job("<a href=/login-page>Apply now</a>"),
     "question": form("<label>Why do you want this job? *<textarea name=why required></textarea></label>"),

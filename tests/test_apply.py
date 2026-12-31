@@ -7,7 +7,7 @@ import pytest
 from jobscanner import apply, applying, jobs
 
 
-@pytest.mark.parametrize("page", ["plain", "continue", "steps", "last-step", "pages"])
+@pytest.mark.parametrize("page", ["plain", "continue", "next", "save", "steps", "last-step", "pages", "intro"])
 def test_test_mode_never_clicks_submit(applicant, site, page):
     link = site.link(page)
     applicant.select(link)
@@ -27,6 +27,23 @@ def test_the_same_pages_are_sent_once_when_test_mode_is_off(applicant, site, pag
     assert applicant.result(link)["status"] == "Applied"
     assert (site.clicks, len(site.sent)) == (1, 1)
     assert "test@example.com" in site.sent[0]
+
+
+def test_thanks_on_the_first_page_is_not_a_confirmation(applicant, site):
+    link = site.link("intro")
+    applicant.select(link)
+    applicant.test_mode(False)
+    applicant.start(link)
+    assert (site.clicks, len(site.sent)) == (1, 1), "the form was really sent, not only its first page"
+
+
+def test_thanks_on_the_next_page_is_not_a_confirmation(applicant, site):
+    link = site.link("late-thanks")
+    applicant.select(link)
+    applicant.test_mode(False)
+    applicant.start(link)
+    assert applicant.result(link)["status"] == "Waiting for answer"
+    assert site.sent == []
 
 
 def test_test_mode_turned_on_while_the_job_waits(applicant, site):
