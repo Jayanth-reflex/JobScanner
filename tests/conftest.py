@@ -156,6 +156,10 @@ PAGES = {
         <div id=one>{FIELDS}</div><div id=two hidden><label>Visa type *<input name=visa required></label></div>
         <button type=button id=next onclick="t.hidden=false;one.hidden=true;two.hidden=false;next.hidden=true;send.hidden=false">Next</button>
         <button id=send hidden onclick="navigator.sendBeacon('/clicked')">Submit</button></form>"""),
+    "refused": job(f"""<form onsubmit="event.preventDefault();fetch('/analytics/collect',{{method:'POST',body:'click'}});e.setAttribute('aria-invalid','true')">
+        {FIELDS.replace("name=email", "name=email id=e")}<button onclick="navigator.sendBeacon('/clicked')">Submit application</button></form>"""),
+    "maybe-sent": job(f"""<form onsubmit="event.preventDefault();fetch('/track',{{method:'POST',body:e.value}});e.setAttribute('aria-invalid','true')">
+        {FIELDS.replace("name=email", "name=email id=e")}<button>Submit application</button></form>"""),  # what was typed went out
     "captcha": form("<iframe title=reCAPTCHA src='/recaptcha/api2/anchor?size=normal' width=304 height=78></iframe>"),
     "login": job("<a href=/login-page>Apply now</a>"),
     "question": form("<label>Why do you want this job? *<textarea name=why required></textarea></label>"),
@@ -186,6 +190,8 @@ class FakePages(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"])).decode("latin1")
         if self.path == "/clicked":
             self.server.clicks += 1
+        elif self.path == "/analytics/collect":
+            pass
         else:
             self.server.sent.append(body)
         self.answer("<h1>Thank you for applying!</h1>")
