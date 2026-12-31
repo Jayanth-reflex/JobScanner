@@ -2,7 +2,7 @@
 
 import re
 import time
-from urllib.parse import urlsplit
+from urllib.parse import unquote_plus, urlsplit
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -54,6 +54,14 @@ CONFIRMED = re.compile(
 ALREADY = re.compile(r"you(['’]ve| have)? already (applied|submitted)|already applied (for|to) this", re.I)
 UPLOAD_ERROR = re.compile(
     r"(upload|file|resume|attachment)[^.\n]{0,40}(fail|error|too large|not supported|invalid|could ?n[o']t)|(failed|unable|could not|couldn['’]t) to? ?upload",
+    re.I,
+)
+
+# Requests that only count clicks. They do not mean that the form was sent.
+STATISTICS = re.compile(
+    r"google-analytics|googletagmanager|doubleclick|googleadservices|analytics\.google|facebook\.com/tr|segment\.(io|com)|hotjar|clarity\.ms|sentry\.io|"
+    r"datadoghq|nr-data\.net|newrelic|mixpanel|amplitude|fullstory|ads\.linkedin|bat\.bing|heapanalytics|"
+    r"/(analytics|collect|track|tracking|telemetry|beacon|pixel|metrics|rum)\b",
     re.I,
 )
 
@@ -750,9 +758,18 @@ class Application:
         found = next((m.group(0) for m in CONFIRMED.finditer(form["all_text"]) if m.group(0) not in old), "")
         return f'The site says: "{found}"' if found else ""
 
+    def only_statistics(self, request):
+        """The request goes to a click counter and has none of the answers in it."""
+        body = unquote_plus((request.post_data_buffer or b"").decode("utf-8", "replace"))
+        counts = request.resource_type == "ping" or STATISTICS.search(request.url)
+        return bool(counts) and not any(len(answer) > 3 and answer in body for answer in self.sent.values())
+
     def send(self, frame, button, form):
         old, requests = form["all_text"], []
-        self.context.on("request", lambda r: (r.method not in ("GET", "HEAD", "OPTIONS") or r.is_navigation_request()) and requests.append(r.url))
+        self.context.on(
+            "request",
+            lambda r: (r.method not in ("GET", "HEAD", "OPTIONS") or r.is_navigation_request()) and not self.only_statistics(r) and requests.append(r.url),
+        )
         self.claim()  # from here on the job counts as possibly submitted
         self.clicked = True
         self.note("Submitting")

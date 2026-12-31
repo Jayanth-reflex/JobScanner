@@ -29,6 +29,24 @@ def test_the_same_pages_are_sent_once_when_test_mode_is_off(applicant, site, pag
     assert "test@example.com" in site.sent[0]
 
 
+def test_a_form_the_site_refused_can_be_tried_again(applicant, site):
+    """The site only counts the click with its statistics, and marks a field as wrong."""
+    link = site.link("refused")
+    applicant.select(link)
+    applicant.test_mode(False)
+    applicant.start(link)
+    result = applicant.result(link)
+    assert (result["status"], result["reason"], result["clicked"]) == ("Failed", "Form field could not be filled", False)
+
+
+def test_a_form_whose_answers_went_out_is_not_tried_again(applicant, site):
+    link = site.link("maybe-sent")
+    applicant.select(link)
+    applicant.test_mode(False)
+    applicant.start(link)
+    assert applicant.result(link)["status"] == "Unconfirmed"
+
+
 def test_thanks_on_the_first_page_is_not_a_confirmation(applicant, site):
     link = site.link("intro")
     applicant.select(link)

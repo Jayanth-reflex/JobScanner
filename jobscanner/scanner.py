@@ -47,6 +47,28 @@ US_NAMES = {"us", "usa", "u.s.", "u.s.a.", "united states", "united states of am
 STATE_CODE = r"(?:(?:^|[,\-(/|]\s*)|[a-z] (?=[A-Z]{2}\s*(?:[-,(/|]|$)))(%s)\b" % "|".join(STATES)
 US_PATTERN = re.compile(r"\bUSA?\b|\bU\.S\.|\bUnited States\b|\b(?:%s)\b|" % "|".join(STATES.values()) + STATE_CODE)
 
+# Cities whose country code or name is also a US state: "Berlin, DE" is Germany and "Wilmington, DE" is Delaware.
+ABROAD = {
+    "CA": r"Toronto|Vancouver|Montr[eé]al|Ottawa|Calgary|Edmonton|Mississauga|Winnipeg|Waterloo|Kitchener|Qu[eé]bec|British Columbia|Alberta|Halifax|"
+    r"Markham|Brampton|Burnaby",
+    "DE": r"Berlin|Munich|M[uü]nchen|Hamburg|Frankfurt|Cologne|K[oö]ln|Stuttgart|D[uü]sseldorf|Leipzig|Dresden|Hannover|Bonn|Karlsruhe|Mannheim|N[uü]rnberg",
+    "IN": r"India|Pune|Hyderabad|Bangalore|Bengaluru|Chennai|Mumbai|Noida|Gurgaon|Gurugram|Delhi|Kolkata|Ahmedabad|Jaipur|Kochi|Coimbatore|Indore|"
+    r"Thiruvananthapuram|Chandigarh|Karnataka|Maharashtra|Telangana|Tamil Nadu",
+    "IL": r"Tel[ -]Aviv|Jerusalem|Haifa|Herzliya|Petah? Ti[kq]va|Ra['’]?anana|Netanya|Be['’]?er Sheva|Ramat Gan",
+    "GA|Georgia": r"Tbilisi|Batumi|Kutaisi|Libreville",
+    "MA": r"Casablanca|Rabat|Marrakes[ch]h?|Tang(?:ier|er)s?|Agadir",
+    "CO": r"Bogot[aá]|Medell[ií]n|Barranquilla|Cartagena",
+    "AR": r"Buenos Aires|Rosario|Mendoza",
+    "ID": r"Jakarta|Bandung|Surabaya|Bali",
+    "PA": r"Ciudad de Panam[aá]|Panam[aá] City",
+}
+STATE = "US|" + "|".join(STATES)
+ABROAD = re.compile(
+    "|".join(rf"\b(?:{cities})\b(?:,\s*(?!(?:{STATE})\b)[\w .'-]+)?[,\s(-]+(?:{code})\b|^(?:{code})\s*-\s*(?:{cities})\b" for code, cities in ABROAD.items())
+    # "Regina, SK, CA": a region that is not a US state, and then a country
+    + rf"|[\w .'-]+,\s*(?!(?:{STATE})\b)[A-Z]{{2}},\s*(?:CA|DE|IN|IL|GA|MA|CO|AR|ID|PA)\s*(?=$|[;|])"
+)
+
 # Staffing sites with US jobs often list jobs here too, sometimes as only "Pune,".
 INDIA = re.compile(r"\b(India|Pune|Hyderabad|Bangalore|Bengaluru|Chennai|Mumbai|Noida|Gurgaon|Gurugram|Delhi|Kolkata)\b", re.I)
 
@@ -311,7 +333,7 @@ def location_matches(job_location, wanted):
         return True
     if wanted.lower() in US_NAMES:
         no_state = job_location.strip().endswith(",") and not INDIA.search(job_location)
-        return no_state or bool(US_PATTERN.search(job_location))
+        return no_state or bool(US_PATTERN.search(ABROAD.sub("", job_location)))
     return bool(re.search(r"\b" + re.escape(wanted) + r"\b", job_location, re.I))
 
 
@@ -423,8 +445,13 @@ NOT_ONLY_CITIZEN = re.compile(
 )
 CLEARANCE = re.compile(
     r"\b(security|secret|government|federal|DoD|DoE|active|public trust|level|obtain\w*( and maintain)?( an?)?)\W+clearance|"
-    r"clearance\W+(is |level )?(required|needed)|clearance(\W+level)?\s*:|\bTS\W?SCI|top secret|\bpolygraph|\bpublic trust\b|\b[LQ] clearance",
+    r"clearance\W+(is |level )?(required|needed)|clearance(\W+level)?\s*:|\bTS clearance|"
+    r"\b(obtain|maintain|hold|possess|current|active(?! directory))\b[^.;]{0,40}\b(?-i:Secret|SECRET)\b(?! (key|manage|server|stor|scan))|"
+    r"\bTS\W?SCI|top secret|\bpolygraph|\bpublic trust\b|\b[LQ] clearance",
     re.I,
+)
+US_PERSON = re.compile(
+    r"\b(must be|to be|only|qualify|eligible)\W+(\w+\W+){0,2}US persons?\b|\bUS persons?\b[^.;]{0,40}\b(ITAR|EAR|only|required|status)\b", re.I
 )
 NO_CLEARANCE = re.compile(r"\bRACF\b|\bACF2\b|not (be )?(required|needed)|no (security |active )?clearance|clearance\W+(level\W+)?(none|n/a|not?\b)", re.I)
 
@@ -439,6 +466,12 @@ def requirements(text):
     text = re.sub(
         r"\b(%s)\b(\s*\(\d+\))?(?=\W{0,3}(?:or more |plus |to \w+ )?(?:years|yrs))" % "|".join(NUMBERS),
         lambda m: str(NUMBERS.index(m.group(1).lower())),
+        text,
+        flags=re.I,
+    )
+    text = re.sub(
+        r"\b(1[2-9]|[2-9]\d)(?=\+?\W{0,2}months?\b[^.;\n]{0,40}\bexperience)(\+?)\W{0,2}months?",
+        lambda m: f"{int(m.group(1)) // 12}{m.group(2)} years",
         text,
         flags=re.I,
     )
@@ -465,6 +498,8 @@ def requirements(text):
             years.append(max(found))
         if CITIZEN.search(line) and not NOT_ONLY_CITIZEN.search(line):
             needs.add("US citizenship")
+        if US_PERSON.search(line) and "US citizenship" not in needs:
+            needs.add("US person status")
         if CLEARANCE.search(line) and not NO_CLEARANCE.search(line):
             needs.add("security clearance")
     return str(max(years)) if years else "", "; ".join(sorted(needs))
@@ -502,10 +537,9 @@ def sponsorship(text):
 
 def job_keys(row):
     """Two ways to know a job again: its link, and company|title|job number, which still fits if the site changes the link."""
-    link = row["direct link"]
-    numbers = re.findall(r"\d{5,}", link)
-    number = max(numbers, key=len) if numbers else link_key(link)
-    return {link_key(link), "|".join([squash(row["company"]), squash(row["job title"]), number])}
+    link = link_key(row["direct link"])
+    numbers = re.findall(r"\d{5,}", link.partition("|")[2])  # all of them, because the longest can be the number of the company
+    return {link, "|".join([squash(row["company"]), squash(row["job title"]), "-".join(numbers) or link])}
 
 
 # ---------- finding jobs ----------

@@ -54,6 +54,28 @@ def test_matched_titles_ignores_the_words_of_a_minus_line(title, found):
         ("Pune,", False),
         ("London, UK", False),
         ("Remote, Germany", False),
+        ("Berlin, DE", False),  # DE is Germany here, not Delaware
+        ("Toronto, ON, CA", False),
+        ("Vancouver, CA", False),
+        ("Hyderabad, TG, IN", False),
+        ("Bengaluru, IN", False),
+        ("Tel Aviv, IL", False),
+        ("Tbilisi, Georgia", False),
+        ("Casablanca, MA", False),
+        ("Bogota, CO", False),
+        ("Wilmington, DE", True),  # the same codes, in the US
+        ("San Jose, CA", True),
+        ("Ontario, CA", True),
+        ("Fort Wayne, IN", True),
+        ("Atlanta, Georgia", True),
+        ("Berlin, CT", True),
+        ("Vancouver, WA", True),
+        ("Washington, DC", True),
+        ("Austin, TX, CA", True),  # two states
+        ("Los Angeles, CA, US", True),
+        ("Toronto, ON, CA; Dallas, TX", True),  # one of the places is enough
+        ("San Diego, CA or Toronto, CA", True),
+        ("Regina, SK, CA", False),
     ],
 )
 def test_location_matches_for_us(place, fits):
@@ -77,6 +99,10 @@ def test_location_matches_for_us(place, fits):
         ("Certification within 2 years in the role.", ""),
         ("Named best employer 3 years in a row.", ""),
         ("Grow 2 years with us.", ""),
+        ("At least 24 months of experience in a SOC.", "2"),
+        ("6 months of experience.", ""),
+        ("This is an 18 month contract.", ""),
+        ("Certification within 12 months of hire.", ""),
     ],
 )
 def test_requirements_years(text, years):
@@ -94,6 +120,15 @@ def test_requirements_years(text, years):
         ("TS/SCI with polygraph.", "security clearance"),
         ("Security clearance is not required.", ""),
         ("Security clearance preferred.", ""),
+        ("Must be able to obtain and maintain a DoD Secret.", "security clearance"),
+        ("Candidates must be eligible to obtain and maintain DoD Secret.", "security clearance"),
+        ("Active TS or Secret is required.", "security clearance"),
+        ("Active Directory, TS and Secret Server.", ""),
+        ("Maintain secret keys and certificates in Vault.", ""),
+        ("Candidates must be US Persons (ITAR).", "US person status"),
+        ("Must be a U.S. person as defined by ITAR.", "US person status"),
+        ("You support US persons who travel.", ""),
+        ("You must work with data of US persons.", ""),
         ("Must be a US citizen.\nMust hold a Top Secret clearance.", "US citizenship; security clearance"),
     ],
 )
@@ -145,6 +180,8 @@ def job(link, company="Example Inc", title="Security Analyst"):
         (job("https://a.com/jobs/12345"), job("https://a.com/jobs/12345/?gh_src=x", title="Senior Security Analyst"), True),  # a new title
         (job("https://a.com/jobs/12345"), job("https://a.com/jobs/67890"), False),
         (job("https://a.com/jobs/12345"), job("https://b.com/jobs/12345", company="Other Inc"), False),
+        (job("https://a.com/9876543/jobs/12345"), job("https://a.com/9876543/jobs/67890"), False),  # the longer number is the company
+        (job("https://a.com:54321/jobs/one"), job("https://a.com:54321/jobs/two"), False),  # a port is not a job number
     ],
 )
 def test_job_keys_find_the_same_job_twice(first, second, same):
