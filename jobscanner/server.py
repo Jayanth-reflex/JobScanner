@@ -246,6 +246,8 @@ class Handler(BaseHTTPRequestHandler):
                 convert_resume(folder, ask["job"], text, look)
             except PlaywrightError:
                 return {"error": "The files could not be made. Try again."}
+            if self.profile != self.user:  # the owner must not delete a file that this person uploaded
+                return {"error": ""}
             with save_lock:
                 s = apply_settings(folder)
                 if any(r.get("job") == ask["job"] for r in s["resumes"]):  # the resume saved last is the one that counts
