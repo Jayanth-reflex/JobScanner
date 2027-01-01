@@ -158,7 +158,7 @@ READ_FORM = r"""([mark, first, submit]) => {
     const names = list.map(e => [ownLabel(e), e.name, e.id, e.type, e.placeholder].join(' ').toLowerCase());
     const has = p => names.some(n => p.test(n));
     if (has(/password/)) continue;
-    const score = (has(/resume|\bcv\b|\bfile\b/) ? 5 : 0) + (has(/mail/) ? 2 : 0) + (has(/name/) ? 2 : 0) + (has(/phone|mobile/) ? 1 : 0) + (list.some(e => e.tagName === 'TEXTAREA') ? 1 : 0);
+    const score = (has(/resume|\bcv\b|\bfile\b/) ? 5 : 0) + (has(/mail/) ? 2 : 0) + (has(/name/) ? 2 : 0) + (has(/phone|mobile/) ? 2 : 0) + (list.some(e => e.tagName === 'TEXTAREA') ? 2 : 0);
     const alert = /job alert|newsletter|subscribe/i.test(text(form)) && score < 5;
     const value = first ? (score >= 4 && !alert ? score * 100 + list.length : 0) : alert || list.length === 1 && has(/mail|search/) ? 0 : list.length;
     if (value > top) { top = value; best = form; }
@@ -714,8 +714,9 @@ class Application:
                 if stuck:
                     raise Halt("Form field could not be filled", f'The button "{stuck}" stays off, so the site still misses something.')
                 raise Halt("Unknown", "No Next or Submit button was found below the form.")
-            step = STEPS.search(form["all_text"])
-            can_send = int(step[1]) >= int(step[2]) if step else True  # without a step count, any such button can also send the form
+            steps = {(int(m[1]), int(m[2])) for m in STEPS.finditer(form["all_text"])}
+            # Without one clear step count, any such button can also send the form. Some pages list all their steps.
+            can_send = len(steps) != 1 or any(now >= last for now, last in steps)
             if self.test and can_send:
                 raise Halt(
                     "Test mode, not submitted",
@@ -728,6 +729,7 @@ class Application:
                 self.check()
             old, before = [f["id"] for f in form["fields"]], form["all_text"]
             self.note("Going to the next page of the form")
+            requests = self.requests()
             self.click(frame, following)
             for _ in range(30):
                 self.page.wait_for_timeout(500)
@@ -741,6 +743,8 @@ class Application:
                         self.clicked = False
                     break
             else:
+                if can_send and requests:
+                    return "Unconfirmed", f'"{following["text"]}" was clicked and something was sent, but the site shows no confirmation.'
                 self.clicked = False
                 self.look_out(form)
                 wrong = [shown_label(f["label"]) for f in form["fields"] if f["invalid"]] or form.get("errors")
@@ -764,12 +768,17 @@ class Application:
         counts = request.resource_type == "ping" or STATISTICS.search(request.url)
         return bool(counts) and not any(len(answer) > 3 and answer in body for answer in self.sent.values())
 
-    def send(self, frame, button, form):
-        old, requests = form["all_text"], []
+    def requests(self):
+        """A list that gets the address of every request from now on that can have sent the form."""
+        found = []
         self.context.on(
             "request",
-            lambda r: (r.method not in ("GET", "HEAD", "OPTIONS") or r.is_navigation_request()) and not self.only_statistics(r) and requests.append(r.url),
+            lambda r: (r.method not in ("GET", "HEAD", "OPTIONS") or r.is_navigation_request()) and not self.only_statistics(r) and found.append(r.url),
         )
+        return found
+
+    def send(self, frame, button, form):
+        old, requests = form["all_text"], self.requests()
         self.claim()  # from here on the job counts as possibly submitted
         self.clicked = True
         self.note("Submitting")

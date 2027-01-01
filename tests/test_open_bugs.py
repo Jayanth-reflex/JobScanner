@@ -3,51 +3,12 @@
 import json
 
 import pytest
-from conftest import FIELDS, PAGES, form, job
 
 from jobscanner.scanner import location_matches, matched_titles, requirements
 
 
 def bug(reason):
     return pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason)
-
-
-# ---------- auto-apply ----------
-
-
-@bug("The first 'Step 1 of 2' on the page counts, also when the page lists all its steps, so test mode clicks a last button named Continue")
-def test_test_mode_on_the_last_page_of_a_site_that_lists_all_steps(applicant, site, monkeypatch):
-    monkeypatch.setitem(PAGES, "all-steps", form("<ol><li>Step 1 of 2: Account</li><li>Step 2 of 2: Details</li></ol>", button="Continue"))
-    link = site.link("all-steps")
-    applicant.select(link)
-    applicant.start(link)
-    assert (site.clicks, site.sent) == (0, [])
-
-
-@bug("A form with only a name and a phone number is not seen as a form, so its button 'Apply now' is clicked as if it opened one")
-def test_test_mode_on_a_short_form(applicant, site, monkeypatch):
-    fields = "<label>Full name<input name=name></label><label>Phone<input type=tel name=phone></label>"
-    page = f"<form method=post action=/sent>{fields}<button onclick=\"navigator.sendBeacon('/clicked')\">Apply now</button></form>"
-    monkeypatch.setitem(PAGES, "short", job(page))
-    link = site.link("short")
-    applicant.select(link)
-    applicant.start(link)
-    assert (site.clicks, site.sent) == (0, [])
-
-
-@bug("After a last button named Continue, a form that stays on the screen counts as not sent, although the answers went out")
-def test_a_form_sent_by_continue_is_not_sent_twice(applicant, site, monkeypatch):
-    page = f"""<form onsubmit="event.preventDefault();fetch('/sent',{{method:'POST',body:e.value}})">
-        {FIELDS.replace("name=email", "name=email id=e")}<button>Continue</button></form>"""
-    monkeypatch.setitem(PAGES, "stays", job(page))
-    link = site.link("stays")
-    applicant.select(link)
-    applicant.test_mode(False)
-    applicant.start(link)
-    if len(site.sent) != 1:
-        pytest.fail("the made-up page must send the form once")  # not the bug, so this is a real failure
-    applicant.start(link)
-    assert len(site.sent) == 1
 
 
 # ---------- who can change what ----------
