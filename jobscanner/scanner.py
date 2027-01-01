@@ -60,7 +60,7 @@ STATES = dict(
 US_NAMES = {"us", "usa", "u.s.", "u.s.a.", "united states", "united states of america"}
 # "Dallas, TX", "TX - Dallas" or "Dallas TX"
 STATE_CODE = r"(?:(?:^|[,\-(/|]\s*)|[a-z] (?=[A-Z]{2}\s*(?:[-,(/|]|$)))(%s)\b" % "|".join(STATES)
-US_PATTERN = re.compile(r"\bUSA?\b|\bU\.S\.|\bUnited States\b|\b(?:%s)\b|" % "|".join(STATES.values()) + STATE_CODE)
+US_PATTERN = re.compile(r"\bUSA?\b|\bU\.S\.|\bUnited States\b|\b(?i:%s)\b|" % "|".join(STATES.values()) + STATE_CODE)
 
 # Cities whose country code or name is also a US state: "Berlin, DE" is Germany and "Wilmington, DE" is Delaware.
 ABROAD = {
@@ -78,10 +78,20 @@ ABROAD = {
     "PA": r"Ciudad de Panam[aá]|Panam[aá] City",
 }
 STATE = "US|" + "|".join(STATES)
+# "Perth, WA, Australia": a region code that is also a US state, and then the name of a country
+COUNTRIES = (
+    "Argentina|Australia|Austria|Belgium|Brazil|Brasil|Bulgaria|Canada|Chile|China|Colombia|Costa Rica|Croatia|Czech Republic|Czechia|Denmark|Egypt|"
+    "Estonia|Finland|France|Germany|Greece|Hungary|India|Indonesia|Ireland|Israel|Italy|Italia|Japan|Kenya|Latvia|Lithuania|Malaysia|Mexico|M[eé]xico|"
+    "Morocco|Netherlands|New Zealand|Nigeria|Norway|Pakistan|Panama|Peru|Philippines|Poland|Portugal|Romania|Saudi Arabia|Serbia|Singapore|Slovakia|"
+    "Slovenia|South Africa|South Korea|Spain|Sweden|Switzerland|Taiwan|Thailand|Tunisia|Turkey|Ukraine|United Arab Emirates|UAE|United Kingdom|UK|"
+    "Uruguay|Vietnam"
+)
 ABROAD = re.compile(
     "|".join(rf"\b(?:{cities})\b(?:,\s*(?!(?:{STATE})\b)[\w .'-]+)?[,\s(-]+(?:{code})\b|^(?:{code})\s*[-,]\s*(?:{cities})\b" for code, cities in ABROAD.items())
     # "Regina, SK, CA": a region that is not a US state, and then a country
     + rf"|[\w .'-]+,\s*(?!(?:{STATE})\b)[A-Z]{{2}},\s*(?:CA|DE|IN|IL|GA|MA|CO|AR|ID|PA)\s*(?=$|[;|])"
+    + rf"|[\w .'-]+,\s*(?:{STATE})\s*[,-]\s*(?:{COUNTRIES})\b",
+    re.I,
 )
 
 # Staffing sites with US jobs often list jobs here too, sometimes as only "Pune,".
@@ -331,9 +341,9 @@ def words(text):
 
 
 def title_matches(job_title, wanted):
-    """All words of wanted are in job_title. "cybersecurity" counts as "cyber security"."""
-    have = set(words(job_title))
-    need = words(wanted)
+    """All words of wanted are in job_title. "cybersecurity" and "cyber security" count as the same."""
+    title, need = words(job_title), words(wanted)
+    have = set(title) | {first + second for first, second in zip(title, title[1:], strict=False)}
     for first, second in zip(need, need[1:], strict=False):
         if first + second in have:
             have |= {first, second}
@@ -448,7 +458,8 @@ def link_key(url):
 
 NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split()
 YEARS = re.compile(
-    r"(?<![\d.$])(\d{1,2})\s*\+?(?:\s*(?:-|–|—|to)\s*\d{1,2})?\s*\+?\s*(?:or more |plus )?(?:years?|yrs?)\b(?!\W+(?:degree|college|contract|old|program))", re.I
+    r"(?<![\d.$])(\d{1,2})\s*\+?(?:\s*(?:-|–|—|to)\s*\d{1,2})?\s*\+?\s*(?:or more |plus )?(?:years?|yrs?)\b(?!\W+(?:degree|college|contract|old|program|of\W+age|(?:or|and)\W+older))",
+    re.I,
 )
 USED_FOR = re.compile(
     r"(?<!within )(?<!next )(?<!last )(?<!past )(?<!every )(?<!first )(?<![\d.$])\b\d{1,2}\s*(?:years?|yrs?)\W+(?:in|with|working|as)\b"
@@ -461,7 +472,7 @@ COMPANY_AGE = re.compile(r"we have|we've|has been|founded|in business|serving|hi
 CITIZEN = re.compile(r"\b(US|USA|United States|American)\W+citizen|citizenship\W+(is |are )?(required|needed|must)|must be (a )?citizen|\bUSC only", re.I)
 NOT_ONLY_CITIZEN = re.compile(
     r"regardless|without regard|discriminat|citizenship status|green card|permanent resident|\bGC\b|\bEAD\b|H-?1B|"
-    r"not (be )?(required|needed)|no citizenship|or authorized|citizenship and immigration|\bnon\W?citizen",
+    r"not (be )?(required|needed)|no citizenship|or authorized|citizenship and immigration|(not|n['’]t) require\b(?:(?!requir|must)[^.;]){0,40}citizen|\bnon\W?citizen",
     re.I,
 )
 CLEARANCE = re.compile(
@@ -474,7 +485,10 @@ CLEARANCE = re.compile(
 US_PERSON = re.compile(
     r"\b(must be|to be|only|qualify|eligible)\W+(\w+\W+){0,2}US persons?\b|\bUS persons?\b[^.;]{0,40}\b(ITAR|EAR|only|required|status)\b", re.I
 )
-NO_CLEARANCE = re.compile(r"\bRACF\b|\bACF2\b|not (be )?(required|needed)|no (security |active )?clearance|clearance\W+(level\W+)?(none|n/a|not?\b)", re.I)
+NO_CLEARANCE = re.compile(
+    r"(not|n['’]t) require\b(?:(?!requir|must)[^.;]){0,40}clearance|\bRACF\b|\bACF2\b|not (be )?(required|needed)|no (security |active )?clearance|clearance\W+(level\W+)?(none|n/a|not?\b)",
+    re.I,
+)
 
 
 def requirements(text):
@@ -503,6 +517,8 @@ def requirements(text):
         if re.match(r"experience desired", line, re.I):  # one site puts its required years under this heading
             optional_part = False
             line = line[18:]
+        elif line.endswith("."):  # a sentence, so what it prefers is only in this line
+            optional_part = optional_part and not NEEDED.search(line)
         elif len(line) < 60 and not YEARS.search(line):  # may be the heading of a part
             optional_part = bool(OPTIONAL.search(line)) or (optional_part and not NEEDED.search(line))
         if OPTIONAL.search(line) or optional_part:
@@ -510,7 +526,7 @@ def requirements(text):
         found, end = [], 0
         for m in YEARS.finditer(line):
             n, between, end = int(m.group(1)), line[end : m.start()], m.end()
-            if n > 20:
+            if n > 20 or re.search(r"\bage\b[^.;]{0,20}$", line[: m.start()], re.I):
                 continue
             if found and re.search(r"\bor\b[^,;]{0,40}$", between, re.I):
                 n = min(n, found.pop())  # "4 years with a degree, or 8 years without" asks for 4

@@ -61,7 +61,6 @@ What each folder and key file is for. Setup and usage are in [README.md](README.
 | [test_daily.py](tests/test_daily.py) | Pay, copies of a job, Excel list, tracking, alerts, and pausing a profile. |
 | [test_robust.py](tests/test_robust.py) | Damaged files, backups, stuck scans and logins. |
 | [test_known_bugs.py](tests/test_known_bugs.py) | Bugs that were fixed and must stay fixed. |
-| [test_open_bugs.py](tests/test_open_bugs.py) | Bugs that are still open, each as an expected failure. |
 
 ## Made while running, never in git
 

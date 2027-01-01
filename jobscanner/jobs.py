@@ -52,8 +52,9 @@ def area(place):
     if re.search("remote", place, re.I):
         return "Remote"
     codes = re.findall(STATE_CODE, place)
-    names = re.findall(r"\b(%s)\b" % "|".join(STATES.values()), place)
-    return STATES[codes[-1]] if codes else names[-1] if names else "State not shown"
+    names = re.findall(r"\b(%s)\b" % "|".join(STATES.values()), place, re.I)
+    known = {name.lower(): name for name in STATES.values()}
+    return STATES[codes[-1]] if codes else known[names[-1].lower()] if names else "State not shown"
 
 
 def keys_in(file):
